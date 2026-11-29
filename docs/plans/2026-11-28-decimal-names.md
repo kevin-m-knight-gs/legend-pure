@@ -1,12 +1,13 @@
 # Decimals in the compiled graph: a proposal
 
-Status: proposal, 2026-11-28, revised twice the same day. The first revision set out in full an option that keeps
-negative scales (section 3.2), discussed what forbidding them gives up (section 4), and compared platforms, Rust in
-particular (section 2). The second writes that option's exponents within element versions 1 and 2, states ranges by
-Java's permanent limits rather than by memory (section 8, item 3), and so recommends that option. The proposal
-offers the rule that the [roadmap](2026-10-16-pelt-serialization-roadmap.md)'s item 1 calls for, chosen outside the
-serialization plans, to meet the
-[byte-identity plan](2026-10-15-pelt-byte-identity.md)'s decision 14 for Decimals. Related: that plan's
+Status: proposal, 2026-11-28, revised twice the same day and once on 2026-11-29. The first revision set out in full an
+option that keeps negative scales (section 3.2), discussed what forbidding them gives up (section 4), and compared
+platforms, Rust in particular (section 2). The second writes that option's exponents within element versions 1 and 2,
+states ranges by Java's permanent limits rather than by memory (section 9, item 3), and so recommends that option. The
+third proposes exponents for names that would otherwise need long runs of zeros, in Floats as well as Decimals
+(section 7), and corrects a bound that held only on JDK 21 and later (section 3.2). The proposal offers the rule that
+the [roadmap](2026-10-16-pelt-serialization-roadmap.md)'s item 1 calls for, chosen outside the serialization plans, to
+meet the [byte-identity plan](2026-10-15-pelt-byte-identity.md)'s decision 14 for Decimals. Related: that plan's
 [section 5](2026-10-15-pelt-byte-identity.md#5-other-details-a-specification-has-to-pin-down) and
 [F3](2026-10-15-pelt-byte-identity.md#f3-graph-to-content-rules-for-a-second-compiler), and the draft specification,
 `docs/reference/pelt-format.md`, sections 5.1 and 5.3.
@@ -40,6 +41,12 @@ as Java's `BigDecimal`, Python's `decimal`, and Rust's `bigdecimal`. It gives up
 point, and no trailing zero. 3.2 keeps all of it, and what 3.2 changes touches only Decimals of negative scale,
 which no source checked has, so 3.2 is recommended. 3.1 is the choice if Pure means a Decimal's scale never to be
 negative, accepting a bound on magnitude that Java sets.
+
+Whichever is chosen, a name without an exponent writes every zero that places the point, so its length grows with the
+magnitude of its number: `1.0e100000` is named by a numeral of 100,003 characters today, and Java's permanent limits put
+some Floats out of reach. Section 7 proposes exponents beyond a fixed number, K, of such zeros, for Floats
+(`1.0E100000`) and for Decimals of scale more than zero (`1E-100000`), written with an encoding like 3.2's. Any K of 15
+or more renames nothing in the sources checked.
 
 ## 1. The problem
 
@@ -135,11 +142,11 @@ its decision 9), and it meets these differences directly:
   compiler must compare Decimals by their canonical numerals, not with `==`. And its scale range is wider than
   Java's, so under 3.2 the specification's range, not the crate's, decides which literals compile. Its
   `to_plain_string` writes a numeral without an exponent, as Java's `toPlainString` does.
-- **Neither crate is needed to compile.** The rules of sections 3 and 6 are operations on digit strings. A Rust
+- **Neither crate is needed to compile.** The rules of sections 3, 6, and 7 are operations on digit strings. A Rust
   compiler can hold each Decimal as its canonical numeral, or as an integer of any size, such as the `BigInt` that
   `bigdecimal` builds on, with a scale. Under 3.1 it floors a negative scale. Under 3.2 it writes the coefficient's
-  digits, `E`, and the negated scale. Under 3.3 it removes trailing zeros first. Under each, it rejects a value
-  outside the specification's range.
+  digits, `E`, and the negated scale. Under 3.3 it removes trailing zeros first. Under each, it rejects a value outside
+  the specification's range.
 
 ## 3. Options
 
@@ -198,7 +205,7 @@ compares the loaded value with the compiled one by `equals`.
 **Its range.** A Decimal holds its integer part in full, so Java bounds its magnitude: `setScale(0)` makes a
 `BigInteger`, which can hold the integer of `1e646456992d` but not that of `1e646456993d` (section 4, item 4). So
 the specification bounds magnitudes, within that limit, as well as scales, which every option must bound
-(section 8, item 3).
+(section 9, item 3).
 
 **For serialization,** nothing that is written changes. No name changes, so no file, digest, or corpus entry
 does. Of the two needs that byte identity's section 5 states, the rule leaves no negative scale, and it renames
@@ -221,12 +228,12 @@ What this rule gives up is the subject of section 4.
 ### 3.2 A Decimal is a numeral of any scale, written with an exponent (recommended)
 
 **The values.** A Decimal in the compiled graph has a sign, an unscaled integer, and a scale. The scale may be as
-low as -2,147,483,648, the least Java `int`, so that every negative scale that Java can parse today stays valid,
-and as high as a bound that the specification fixes, since a scale near the greatest `int` has no name that fits in
-a Java `String` (section 8, item 3). Zero is never negative. As in 3.1, two Decimals hold the same value exactly
-when they have the same canonical numeral. So `1e3d`, `1.0e3d`, and `1000d` are three different Decimals, (1, -3),
-(10, -2), and (1000, 0), and all the same number. A negative scale records that the number's last significant
-digit lies above the units place (section 4).
+low as -2,147,483,647, so that every negative scale that `BigDecimal` parses from a literal on every JDK checked stays
+valid (section 9, item 3), and as high as a bound that the specification fixes, since a scale near the greatest `int`
+has no plain name that fits in a Java `String`, though section 7 would give it a short one. Zero is never negative. As
+in 3.1, two Decimals hold the same value exactly when they have the same canonical numeral. So `1e3d`, `1.0e3d`, and
+`1000d` are three different Decimals, (1, -3), (10, -2), and (1000, 0), and all the same number. A negative scale
+records that the number's last significant digit lies above the units place (section 4).
 
 **The canonical numeral** is, for a scale of zero or more, the plain numeral of section 3.1, so no such Decimal is
 renamed. For a negative scale, it is `-` if the value is negative, then the unscaled integer's digits without leading
@@ -255,12 +262,12 @@ name back as the value it names, and no Decimal of scale zero or more was rename
 
 ```java
 BigDecimal value = getValue();
-this.name = (value.scale() < 0) ? (value.unscaledValue() + "E" + -(long) value.scale()) : value.toPlainString();
+this.name = (value.scale() < 0) ? (value.unscaledValue() + "E" + -value.scale()) : value.toPlainString();
 ```
 
-The `long` keeps the negated scale exact for the most negative `int`. `BigDecimal` parses every canonical numeral as
-the value it names, so `ModelRepository.newDecimalCoreInstance(String)` needs no change, and nor does anything else
-that builds a Decimal from its name.
+No scale is below -2,147,483,647, so the negated scale fits in an `int`. `BigDecimal` parses every canonical numeral as
+the value it names, so `ModelRepository.newDecimalCoreInstance(String)` needs no change, and nor does anything else that
+builds a Decimal from its name.
 
 **The format.** Element version 1 writes no exponent today, and the bit `0x04` that its Float and Decimal codes
 leave unused cannot mark one: its readers ignore that bit (`BaseV1.java:202`), so they would misread a file that
@@ -398,7 +405,7 @@ scale records, and the compact form that it allows:
    must bound magnitudes, and `BigInteger` sets the bound. Today's names meet a looser limit: a plain numeral must
    fit in a `String`, whose length is also an `int`, and the numeral of `1e2000000000d`, of 2,000,000,001
    characters, does. So 3.1 adds a limit rather than moving one. Under 3.2, the same Decimals keep short names:
-   `1e2147483648d` is (1, -2,147,483,648), named `1E2147483648`. Pure's language reference calls Decimal arbitrary
+   `1e2147483647d` is (1, -2,147,483,647), named `1E2147483647`. Pure's language reference calls Decimal arbitrary
    precision (`pure-language-reference.md:317`). 3.1 keeps arbitrary precision, but bounds magnitude.
 5. **A direct match with types that keep negative scales.** Values from `BigDecimal`, Python's `decimal`, IEEE 754's
    formats, and `bigdecimal` may have negative scales, and under 3.1 the factory floors them when they become Pure
@@ -428,11 +435,13 @@ scale, so either can follow the other later, at the cost of renaming those Decim
 | Format | unchanged | one encoding added to element version 1, and so to version 2; a new kind of value in the form; perhaps a mark in manifests | unchanged |
 | Byte identity's decision 11 | the recommended option | the recommended option | either option |
 | Scan of existing models | none | to learn which elements earlier readers would reject | before renaming |
-| Bounds to state | the scale's upper bound, and magnitude, within `BigInteger`'s range | the scale's upper bound, and a lower one no lower than the least Java `int` | as 3.1 |
+| Bounds to state | the scale's upper bound, and magnitude, within `BigInteger`'s range | the scale's upper bound, and a lower one no lower than -2,147,483,647 | as 3.1 |
 | Types in section 2.1 that hold its scales, within their bounds | all | `BigDecimal`, Python, IEEE 754, `bigdecimal` | all |
 | Compiled engine | unchanged | exponent literals gain negative scales | literals lose trailing zeros, and in the Float-like form whole ones gain `.0` |
 | Interpreted engine | no negative scales from the factory | `toString` must keep writing plain numerals | no trailing zeros from the factory, apart from the Float-like form's `.0` |
 | `toRepresentation` | unchanged | must write exponents to read back | unchanged |
+
+The table leaves out section 7's exponents, which can join any of the three.
 
 ## 6. Float in the same terms
 
@@ -449,9 +458,111 @@ has no point, by appending `.0`, or otherwise by removing trailing zeros after t
 | `007.50` | `7.5` | | `1.25e-1` | `0.125` |
 | `.5` | `0.5` | | `-1.50e1` | `-15.0` |
 
-These are the names that `canonicalizeBigDecimal` gives (verified on JDK 25). None of the options changes them.
+These are the names that `canonicalizeBigDecimal` gives (verified on JDK 25). None of the options changes them, though
+section 7 would give an exponent to those that need long runs of zeros.
 
-## 7. What would change in the plans and the specification
+## 7. Names that need long runs of zeros
+
+A plain numeral writes every zero that places the point, so its length grows with the magnitude of its number, not with
+the digits that the number has. Float names are plain today, and so are Decimal names under every option, apart from
+3.2's names for negative scales. `1.0e100000` is named by a numeral of 100,003 characters, and `1.0e-100000` and
+`1e-100000d` by numerals of 100,002 (verified on JDK 25), and the files that hold them grow alike. Java's permanent
+limits also put some Floats out of reach. The factory builds every Float from its plain numeral
+(`FloatCoreInstance.java:29`), so JDK 25 can never create `1.0e-2147483643`, whose numeral would have 2,147,483,646
+characters: whatever the heap, building it fails with "Requested array size exceeds VM limit" (verified with a 64 MB
+heap). And a Float holds its integer part in full, `1.0eN` as an unscaled integer of N + 2 digits at scale 1, so
+`BigInteger` bounds the magnitudes of Floats as it would bound those of Decimals under 3.1 (section 4, item 4).
+
+3.2 writes an exponent in place of the zeros that a negative scale would need. The same remedy serves here, if short
+names stay plain: an exponent wherever a name has a zero that only places the point would rename `10.0` to `1.0E1`, and
+a great many Floats with it. So this section proposes exponents only beyond a fixed number of such zeros, whichever of
+3.1, 3.2, and 3.3 is chosen.
+
+**The rule.** A name's padding zeros are those that it writes only to place the point. In a Float's name, they are the
+zeros between its last significant digit and the point, or between the point and its first significant digit: `1000.0`
+has three, `0.05` one, and `7.5` none. In a Decimal's name, they are the zeros between the point and the first digit of
+the unscaled integer, so only a Decimal of scale more than zero has any: `0.050d`, which is (50, 3), has one, and
+`1000d` has none. A name with at most K padding zeros, a limit that the specification fixes, stays as it is. Beyond K:
+
+- **A Float** is named with an exponent: `-` if it is negative, its first significant digit, `.`, its other significant
+  digits, or `0` if it has none, `E`, and the exponent of its first significant digit, with `-` if that is negative. So
+  `1.0e100000` is named `1.0E100000`, `1.5e-100000` is named `1.5E-100000`, and `-2.50e100000` is named `-2.5E100000`.
+  As a pattern, `-?[1-9]\.([0-9]*[1-9]|0)E-?[1-9][0-9]*`. Each such name is a Float literal (`M4Fragment.g4:19`) for the
+  number it names, and in Java the Float holds what `BigDecimal` reads from its name, rather than its integer part in
+  full: `1.0E100000` is (10, -99,999).
+- **A Decimal** is named as 3.2 names one of negative scale, with `-` before the exponent: `-` if it is negative, the
+  unscaled integer's digits, `E-`, and the scale. So `1e-100000d` is named `1E-100000`, and `1.25e-100000d`, which is
+  (125, 100,002), is named `125E-100002`. Each such name, followed by `d`, is a Decimal literal for the same unscaled
+  integer and scale, so no Decimal's value changes. Under 3.2, the pattern of canonical numerals becomes
+  `-?(0|[1-9][0-9]*)(\.[0-9]+|E-?[1-9][0-9]*)?`. Under 3.3, whose Decimals are numbers, as Floats are, Float's rule
+  would suit them better.
+
+**From a literal,** a compiler can count padding zeros without writing the plain numeral. Step 1 of section 3.1 gives
+the digits and the scale. For a Decimal of scale more than zero, remove the digits' leading zeros, leaving at least one:
+the padding zeros number the scale, less the count of digits left, or none if that is negative. For a Float, call the
+digits without their leading and trailing zeros its significant digits. If there are none, the Float is zero, named
+`0.0`. Otherwise the exponent of the first significant digit is their count, less one, plus the number of trailing
+zeros, less the scale. If that exponent is zero or more, the padding zeros number it, plus one, less the count of
+significant digits, or none if that is negative; otherwise, they number its magnitude, less one. A Python implementation
+of these steps agreed with a Java implementation of the rule on 52,000 generated Float and Decimal literals, with
+exponents of up to 100,010 in magnitude, for K of 0, 15, and 30, and for Decimals under 3.1 and 3.2. Every name matched
+the patterns above and was a literal for the value it names, and read back as that value. With K of 15, every Float kept
+its name and value unless its name needed more than 15 padding zeros (verified on JDKs 8 and 25).
+
+**In Java,** Float's rule in the factory (`FloatCoreInstance.java:29`) counts padding zeros from the precision and scale
+of the value without its trailing zeros, rather than by building the plain string. Beyond K it keeps that value, with a
+zero appended to a lone digit, so that the Float holds what its name reads back as, and the name is built from the
+value's digits and scale. The Decimal name of section 3.2 gains one condition:
+
+```java
+BigDecimal value = getValue();
+this.name = ((value.scale() < 0) || (value.scale() - value.precision() > K)) ?
+            (value.unscaledValue() + "E" + -value.scale()) :
+            value.toPlainString();
+```
+
+**Choosing K.** In the sources checked, no name needs more than 15 padding zeros. The Float `0.0000000000000001` in
+legend-pure (`assertEqWithinTolerance.pure:76`) needs 15, no Float literal in legend-engine needs more than 14, and no
+Decimal literal in either needs more than 2, which `0.000d` needs (`parseDecimal.pure:41`). Nor does any `.pure` file in
+either repository hold a plain numeral with more than 15, in code or in a string (all checked on 2026-11-29,
+legend-engine at `87300aee9cf`). So any K of 15 or more renames nothing in them. K cannot change later without renaming,
+so it is fixed once. One K for both types names `0.0000000000000001` and `0.0000000000000001d` alike. A larger K renames
+fewer names in models that were not checked, and a smaller one keeps plain names shorter.
+
+**The format.** Element version 1 writes Floats as it writes Decimals (`BaseV1.java:175`), and 3.2's escape works for
+them too: given a Float code without the point bit, followed by an empty digit string, released readers throw, as they
+do for Decimals (`Value.java:127`). An exponent here may be negative, and the bit `0x04` can mark that. Released readers
+ignore the bit, which is why it cannot mark an exponent by itself (section 3.2), but given the escape they throw
+whatever it holds (all verified with legend-pure's classes on JDKs 8, 11, 17, 21, and 25). So, as a sketch for the
+specification to fix, a value with an exponent is its code without the point bit, plus `0x04` if the exponent is
+negative, then `0x80`, and then two digit strings: the digits before the `E`, without the point, for a Float, or the
+unscaled integer's digits, for a Decimal, and then the exponent's magnitude. `1.5E-100000` is `B4 80` followed by `15`
+and `100000` as digit strings, and 3.2's `1e3d` stays `B8 80 40 31 40 33`. The serializable form gains a Float with an
+exponent, beside 3.2's Decimal with an exponent, and both carry the exponent's sign. Under 3.1 and 3.3, the form and the
+format gain the Decimal with an exponent as well, which they otherwise do without.
+
+**What else changes.** As under 3.2, every user of a name sees the exponent. `.par` archives carry it with no change.
+The interpreted engine's `toString` writes names (`ToString.java:56`), while the compiled engine writes a Float as a
+`double` without an exponent (`CompiledSupport.java:1273`), so beyond K the two would differ, as 3.2's Decimals would,
+unless the interpreted engine went on writing plain numerals. `toRepresentation` writes a Float as its `toString`
+(`toRepresentation.pure:47`), and a name with an exponent is a Float literal, so either way the result reads back as the
+same Float. The compiled engine builds Float literals from names (`JavaPurePrimitiveTypeMapping.java:108`), and Java
+reads a numeral with an exponent as the same `double` as the plain numeral of the same number. No `.pure` file checked
+holds a plain numeral with more than 15 padding zeros, so no expected text in them changes for a K of 15 or more.
+
+**What it gains and what it costs.** Names and files grow with the digits that a value has, not with its magnitude: a
+name has at most K padding zeros, and beyond them an exponent. Neither the length of a `String` nor `BigInteger`'s range
+then bounds Floats, which only the specification's bounds and `BigDecimal`'s `int` scale do, and a Decimal's scale needs
+no bound below the greatest `int` for its name to fit. The costs are one more encoding in element version 1, with a mark
+for negative exponents, and the Float with an exponent in the form; a constant, K, fixed for good; the renaming of
+Floats and Decimals beyond K, which the sources checked do not have, after the scan that renaming needs; and, as under
+3.2, a decision for the interpreted engine's `toString`.
+
+**The alternative** is to keep plain names and state bounds tight enough to keep them short (section 9, item 3). Any
+bound that keeps names to a reasonable length is far tighter than Java's limits, and bounds at those limits allow names
+of billions of characters.
+
+## 8. What would change in the plans and the specification
 
 Under 3.2:
 
@@ -459,7 +570,7 @@ Under 3.2:
   the serializable form. The rule renames only Decimals of negative scale, so the scan before renaming looks for Decimal
   literals with exponents, which legend-pure and legend-engine do not have (section 1), and Phase 2's item to make
   Decimals meet decision 14 becomes the change of section 3.2, with tests.
-- **Byte identity, F3 and Phase 6.** Sections 3.2 and 6, with the bounds of section 8, item 3, are the rules for the
+- **Byte identity, F3 and Phase 6.** Sections 3.2 and 6, with the bounds of section 9, item 3, are the rules for the
   names of Float and Decimal instances that a second compiler must follow.
 - **Byte identity, Phase 0 or a later revision of the specification.** The encoding added to element version 1, the
   new kind of value in the form, its digest and text encodings, and, if wanted, the mark in the manifests of the
@@ -479,7 +590,7 @@ Under 3.1 instead:
 - **Byte identity, section 5 and Phase 2.** Decimals meet decision 14 by the rule of section 3.1. Since it renames
   nothing, the need for a scan before renaming does not arise, and Phase 2's item to make Decimals meet decision 14
   becomes a code fix with tests that can come at once.
-- **Byte identity, F3 and Phase 6.** Sections 3.1 and 6, with the bounds of section 8, item 3, are the rules for the
+- **Byte identity, F3 and Phase 6.** Sections 3.1 and 6, with the bounds of section 9, item 3, are the rules for the
   names of Float and Decimal instances that a second compiler must follow.
 - **Byte identity, decision 11.** The rule decides it for its recommended option (section 3.1), so Phase 1 and the fix
   to Float and Decimal values can then start, as under 3.2.
@@ -488,7 +599,19 @@ Under 3.1 instead:
   sections 3.1 and 6 and the bounds. Its note on what Java's compiler writes (section 5.1) stays true: no exponent,
   no leading zeros apart from a single `0` before the point, and no negative zero.
 
-## 8. Open points
+If section 7's exponents are adopted too, under either rule:
+
+- **Byte identity, section 5 and Phase 2.** Floats still meet decision 14, but those beyond K are renamed, and so are
+  Decimals beyond K. The scan before renaming looks for both, though the sources checked have none, so under 3.1 a scan
+  is needed after all, and Phase 2 gains the change to Float names, with tests.
+- **Byte identity, F3 and Phase 6.** Section 7, with K, joins the rules for names that a second compiler must follow.
+- **Byte identity, Phase 0 or a later revision of the specification.** The escape for Floats, the mark for negative
+  exponents, and the Float with an exponent in the form, with its digest and text encodings. Under 3.1, the Decimal with
+  an exponent comes too, and the specification's section 3.3 gains the exception that 3.2 would bring. The
+  specification's note in section 5.1 would no longer hold for Floats, nor, under 3.1, for Decimals.
+- **The roadmap, item 1.** Its bullet on a rule for Decimal names would cover Float names too.
+
+## 9. Open points
 
 1. **Which rule:** 3.2 (recommended), 3.1, or 3.3. Choosing 3.2 or 3.1 also decides byte identity's decision 11 for its
    recommended option, and 3.3 leaves that decision open (section 3.2).
@@ -496,22 +619,30 @@ Under 3.1 instead:
    builds the canonical value from it (`007.50` loads as `7.50`), so such a file does not survive a round trip from
    file to graph to file. Decision 14 concerns the round trip from graph to file to graph, which holds. Recommended:
    the rules for compilers require canonical numerals, as Java writes, and readers accept any numeral.
-3. **Ranges.** A literal's exponent has no bound in the grammar, and a plain numeral has no exponent. So
-   `1e100000d` is named by a numeral of 100,001 characters under 3.1 and 3.3, as today, and `1e-100000d` by one of
-   100,002 characters under every option (verified). Java's permanent limits, unlike the memory of a particular run,
-   then decide which Decimals a Java implementation can hold and name. A `String`'s length is an `int`, and a plain
-   numeral has at least two more characters than its scale, so under every option a scale near the greatest `int`
-   has no name: `1e-2147483646d` cannot be named, whatever the heap (JDK 25 throws `OutOfMemoryError`, "too large to
-   fit in a String", verified with a 64 MB heap). `BigDecimal` rejects a literal whose scale is outside the range of
-   an `int` (verified), and it holds the unscaled integer in a `BigInteger`, whose bit length is an `int`. Under 3.1
-   and 3.3, which hold integer parts in full, that bounds magnitudes too (section 4, item 4). The specification
-   states the bounds, so that the set of valid literals is the same on every platform, and a literal outside them
-   is a compile-time error. Today the limits surface unevenly. Unsigned Decimal literals that `BigDecimal` rejects
-   give parser errors with their source (`AntlrContextToM3CoreInstance.java:928`), but signed ones in instances,
-   default values, and type variable values, and those in units, do not (`:1433`, `:1593`). A name too long for a
-   `String` fails only when first built (`SimpleDecimalCoreInstance.java:42`), with an `OutOfMemoryError`. Open: the
-   bounds themselves, which could be round numbers well inside Java's limits. Fidelity does not need them, but every
-   option needs a bound on scales.
-4. **If 3.2 is chosen,** whether a module that holds a Decimal of negative scale also marks its manifest, so that
-   earlier readers fail before any element loads rather than on first use: with a name in the versions plan's
-   version records, if they come first, or otherwise with a metadata version written for those modules only.
+3. **Ranges.** A literal's exponent has no bound in the grammar, and a plain numeral has no exponent. So, without
+   section 7's exponents, `1e100000d` is named by a numeral of 100,001 characters under 3.1 and 3.3, as today, and
+   `1e-100000d` by one of 100,002 characters under every option (verified). Java's permanent limits, unlike the memory
+   of a particular run, then decide which Decimals a Java implementation can hold and name. A `String`'s length is an
+   `int`, and a plain numeral has at least two more characters than its scale, so under every option a scale near the
+   greatest `int` has no plain name: `1e-2147483646d` cannot be named plainly, whatever the heap (JDK 25 throws
+   `OutOfMemoryError`, "too large to fit in a String", verified with a 64 MB heap), though section 7 would name it
+   `1E-2147483646`. `BigDecimal` rejects a literal whose scale is outside the range of an `int`, and, before JDK 21, one
+   whose exponent is outside it, even when the scale fits: JDKs 8, 11, and 17 reject `1e2147483648d`, which JDKs 21 and
+   25 parse at scale -2,147,483,648 (all verified). So the least scale that every JDK checked parses from a literal is
+   -2,147,483,647, that of `1e2147483647d`. `BigDecimal` holds the unscaled integer in a `BigInteger`, whose bit length
+   is an `int`. Under 3.1 and 3.3, which hold integer parts in full, that bounds magnitudes too (section 4, item 4), as
+   it bounds those of Floats today (section 7). The specification states the bounds, so that the set of valid literals
+   is the same on every platform, and a literal outside them is a compile-time error. Today the limits surface unevenly.
+   Unsigned Decimal literals that `BigDecimal` rejects give parser errors with their source
+   (`AntlrContextToM3CoreInstance.java:928`), but signed ones in instances, default values, and type variable values,
+   and those in units, do not (`:1433`, `:1593`). A name too long for a `String` fails only when first built
+   (`SimpleDecimalCoreInstance.java:42`), with an `OutOfMemoryError`. Open: the bounds themselves, for Floats as well as
+   Decimals, which could be round numbers well inside Java's limits. Fidelity does not need them, but every option needs
+   a bound on scales.
+4. **If 3.2 is chosen, or section 7's exponents,** whether a module that holds a value written with an exponent also
+   marks its manifest, so that earlier readers fail before any element loads rather than on first use: with a name in
+   the versions plan's version records, if they come first, or otherwise with a metadata version written for those
+   modules only.
+5. **Exponents for long runs of zeros** (section 7): whether to adopt them, for Floats and for Decimals of scale more
+   than zero, and the limit K, which must be at least 15 for nothing in the sources checked to be renamed, and which
+   cannot change later without renaming. Without them, the bounds of item 3 must also keep names to a reasonable length.
