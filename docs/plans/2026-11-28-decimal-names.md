@@ -1,13 +1,17 @@
 # Decimals in the compiled graph: a proposal
 
-Status: proposal, 2026-11-28, revised twice the same day and once on 2026-11-29. The first revision set out in full an
-option that keeps negative scales (section 3.2), discussed what forbidding them gives up (section 4), and compared
-platforms, Rust in particular (section 2). The second writes that option's exponents within element versions 1 and 2,
-states ranges by Java's permanent limits rather than by memory (section 9, item 3), and so recommends that option. The
-third proposes exponents for names that would otherwise need long runs of zeros, in Floats as well as Decimals
-(section 7), and corrects a bound that held only on JDK 21 and later (section 3.2). The proposal offers the rule that
-the [roadmap](2026-10-16-pelt-serialization-roadmap.md)'s item 1 calls for, chosen outside the serialization plans, to
-meet the [byte-identity plan](2026-10-15-pelt-byte-identity.md)'s decision 14 for Decimals. Related: that plan's
+Status: proposal, 2026-11-28, revised twice the same day, once on 2026-11-29, and once on 2026-11-30. The first revision
+set out in full an option that keeps negative scales (section 3.2), discussed what forbidding them gives up (section 4),
+and compared platforms, Rust in particular (section 2). The second writes that option's exponents within element
+versions 1 and 2, states ranges by Java's permanent limits rather than by memory (section 9, item 3), and so recommends
+that option. The third proposes exponents for names that would otherwise need long runs of zeros, in Floats as well as
+Decimals (section 7), and corrects a bound that held only on JDK 21 and later (section 3.2). The fourth, from a review
+of effects downstream, adds what the options do to equality and to PCT on legend-engine's platforms (section 3.2) and to
+agreement with legend-engine's own compiler (section 4), and what section 7's exponents do to the interpreted engine's
+`format` and `toDecimal` and to the values that Floats hold (section 7), with a recommendation for that engine's readers
+of names (section 9, item 6). The proposal offers the rule that the
+[roadmap](2026-10-16-pelt-serialization-roadmap.md)'s item 1 calls for, chosen outside the serialization plans, to meet
+the [byte-identity plan](2026-10-15-pelt-byte-identity.md)'s decision 14 for Decimals. Related: that plan's
 [section 5](2026-10-15-pelt-byte-identity.md#5-other-details-a-specification-has-to-pin-down) and
 [F3](2026-10-15-pelt-byte-identity.md#f3-graph-to-content-rules-for-a-second-compiler), and the draft specification,
 `docs/reference/pelt-format.md`, sections 5.1 and 5.3.
@@ -26,8 +30,9 @@ its file reads back with nothing lost. Decimals with a negative scale break it, 
 - **3.2, any scale, written with an exponent (recommended).** The name changes, and the value stays: `1e3d` keeps
   `1E+3` and is named `1E3`. Only Decimals of negative scale are renamed, and no source checked has one. Element
   versions 1 and 2 can write the exponent with one added encoding, which no writer produces today and every
-  released reader rejects, so no version is added, and no other file changes. It also changes what the compiled
-  engine's exponent literals hold, and needs decisions for `toString` and `toRepresentation`.
+  released reader rejects, so no version is added, and no other file changes. It also changes what the compiled engine's
+  exponent literals hold, so that `1e3d == 1000d` is false in both engines, and needs decisions for `toString` and
+  `toRepresentation`.
 - **3.3, a number (not recommended).** Both change: `7.50d` becomes `7.5`. It renames Decimals with trailing zeros
   after their points, changes their files, and drops a scale that sources write and Pure exposes.
 
@@ -36,17 +41,20 @@ values. A compiler in Rust, for example, needs no decimal crate to name Decimals
 
 3.1 gives up what a negative scale records (section 4): significance above the units place, which `round` with a
 negative scale produces and later results inherit; the compact form of very large magnitudes, and with it every
-magnitude beyond what Java's `BigInteger` can hold; and a direct match with types that keep negative scales, such
-as Java's `BigDecimal`, Python's `decimal`, and Rust's `bigdecimal`. It gives up no number, no digit after the
-point, and no trailing zero. 3.2 keeps all of it, and what 3.2 changes touches only Decimals of negative scale,
-which no source checked has, so 3.2 is recommended. 3.1 is the choice if Pure means a Decimal's scale never to be
-negative, accepting a bound on magnitude that Java sets.
+magnitude beyond what Java's `BigInteger` can hold; a direct match with types that keep negative scales, such as Java's
+`BigDecimal`, Python's `decimal`, and Rust's `bigdecimal`; and agreement with legend-engine's own compiler, which holds
+`1e3d` as 3.2 does when it compiles Pure text. It gives up no number, no digit after the point, and no trailing zero.
+3.2 keeps all of it, and what 3.2 changes touches only Decimals of negative scale, which no source checked has, so 3.2
+is recommended. 3.1 is the choice if Pure means a Decimal's scale never to be negative, accepting a bound on magnitude
+that Java sets.
 
 Whichever is chosen, a name without an exponent writes every zero that places the point, so its length grows with the
 magnitude of its number: `1.0e100000` is named by a numeral of 100,003 characters today, and Java's permanent limits put
 some Floats out of reach. Section 7 proposes exponents beyond a fixed number, K, of such zeros, for Floats
 (`1.0E100000`) and for Decimals of scale more than zero (`1E-100000`), written with an encoding like 3.2's. Any K of 15
-or more renames nothing in the sources checked.
+or more renames nothing in the sources checked. Beyond K, a Float also holds a different `BigDecimal` in Java, and the
+interpreted engine's `toString`, `format`, and `toDecimal`, which read names, give new results unless they read plain
+numerals instead, as recommended (section 9, item 6).
 
 ## 1. The problem
 
@@ -73,8 +81,10 @@ those of negative scale.
 
 They come from two places. A Decimal literal may have an exponent (`M4Fragment.g4:21`), and its scale is the number
 of digits after its point less its exponent, which is negative for `1e3d`. No `.pure` file in legend-pure or
-legend-engine has such a literal (both checked on 2026-11-28), and files cannot show one, since element version 1
-writes `1e3d` as it writes `1000d`. And any other `BigDecimal` given to the factory may have a negative scale:
+legend-engine has such a literal (both checked on 2026-11-28, legend-engine at `87300aee9cf`), and files cannot show
+one, since element version 1 writes `1e3d` as it writes `1000d`. legend-engine has 8,402 `.pure` files, of which
+legend-pure compiles the 2,957 in Pure code repositories; nearly all the others are test models in legend-engine's own
+grammar (section 4, item 6). And any other `BigDecimal` given to the factory may have a negative scale:
 `BigDecimal.valueOf(10000000.0)` is `1.0E+7`, of scale -6.
 
 So today a model's `1e3d` holds `1E+3` only when it is compiled from source. A graph loaded from files builds it from
@@ -189,7 +199,7 @@ value it names.
 
 **In Java,** the change is one method on `DecimalCoreInstance`, where Float's is on `FloatCoreInstance`, called by
 the factory (`SimplePrimitiveCoreInstances.java:51`, beside Float's at `:56`), through which every Decimal that
-`ModelRepository` creates passes (`ModelRepository.java:584`):
+`ModelRepository` creates passes (`ModelRepository.java:585`):
 
 ```java
 static BigDecimal canonicalizeBigDecimal(BigDecimal value)
@@ -216,12 +226,12 @@ as written. Then `7.5d` and `7.50d`, different Decimals under this rule, have di
 alternative, which compares numeric values, they would have equal forms although their graphs differ.
 
 **Beyond the compiled graph,** the same factory makes the interpreted engine's Decimals at run time: for example
-`parseDecimal` (through `ParsePrimitive.java:55`), `round` given a negative scale (`RoundWithScale.java:58`), and
-values from `NumericUtilities.java:164`. That engine would no longer hold a negative scale at run time either, as it
-already holds only canonical Floats. Where a result showed one, as text such as `1E+3` or in the scale of a value
-computed from it, the interpreted engine's result changes. The compiled engine needs no change: its literals come
-from names, and its run-time Decimals (`CoreHelper.java:1180`) are its own choice. PCT tests should pin the cases
-in which the engines could differ.
+`parseDecimal` (through `ParsePrimitive.java:55`), `round` given a negative scale (`RoundWithScale.java:58`), and values
+from `NumericUtilities.java:164`, which, with section 7's exponents, would include `toDecimal` of a Float beyond K
+(section 7). That engine would no longer hold a negative scale at run time either, as it already holds only canonical
+Floats. Where a result showed one, as text such as `1E+3` or in the scale of a value computed from it, the interpreted
+engine's result changes. The compiled engine needs no change: its literals come from names, and its run-time Decimals
+(`CoreHelper.java:1180`) are its own choice. PCT tests should pin the cases in which the engines could differ.
 
 What this rule gives up is the subject of section 4.
 
@@ -324,14 +334,22 @@ So choosing 3.2 or 3.1 also decides decision 11 for its recommended option.
   `BigDecimal`). This is 3.1 in reverse: there the interpreted engine comes to agree with the compiled engine, and
   here the compiled engine with the interpreted one compiling from source.
 - **The interpreted engine's `toString`** writes a primitive's name (`ToString.java:56`), so it would write `1E3`,
-  while the compiled engine's writes the plain string (`CompiledSupport.java:1278`), `1000`. One of them has to
-  change, most simply the interpreted engine's, to go on writing plain numerals.
+  while the compiled engine's writes the plain string (`CompiledSupport.java:1278`), `1000`. One of them has to change,
+  most simply the interpreted engine's, to go on writing plain numerals by reading a Decimal's plain string rather than
+  its name (section 9, item 6).
 - **`toRepresentation`** writes a Decimal as its `toString` followed by `D` (`toRepresentation.pure:46`), so `1e3d`
   would come out as `1000D`, which reads back as another Decimal. To read back as the same one, it would write the
   canonical numeral: `1E3D`.
-- **Equality.** Whether `1e3d == 1000d` holds would then depend on whether each engine's equality looks at scale,
-  and PCT would have to pin it. Earlier reviews of byte identity found it false in the interpreted engine compiling
-  from source and true in the compiled engine.
+- **Equality.** Both engines' equality compares Decimals by `equals` (`EqualityUtilities.java:71`,
+  `CompiledSupport.java:1010`), which for `BigDecimal` looks at scale. Today `1e3d == 1000d` is false in the interpreted
+  engine compiling from source, where `1e3d` holds (1, -3), and true in the compiled engine, which builds `1e3d` from
+  its name, `1000`. Under 3.2 both engines hold (1, -3), and it is false in both, while under 3.1 and 3.3 it is true in
+  both. So every option makes the engines agree, and PCT would pin the result.
+- **PCT on legend-engine's platforms.** legend-pure's PCT tests also run on legend-engine's platforms. A test that
+  expects a Decimal of negative scale can pass on the relational ones only if it compares numbers: SQL's `DECIMAL` has
+  no negative scale (section 2.1), those platforms turn a result into a Decimal with `toDecimal`
+  (`pct_relational.pure:175`), which keeps its scale, and equality looks at scale. Otherwise the test needs an expected
+  failure on each relational platform.
 
 **On other platforms,** 3.2's values fit `BigDecimal`, Python's `decimal`, IEEE 754's formats within their bounds,
 and `bigdecimal`. SQL's, C#'s, and `rust_decimal`'s types cannot hold a negative scale (section 2.1), so an engine
@@ -340,8 +358,9 @@ the graph and in files, and on the platforms that can hold it.
 
 **What it keeps and what it costs.** It keeps everything that 3.1 gives up (section 4), and it needs no bound on
 magnitude beyond `BigDecimal`'s own. It costs one encoding added to element version 1, with its specification and a
-corpus entry, and perhaps a mark in manifests; a change in what the compiled engine's exponent literals hold; and
-decisions for `toString` and `toRepresentation`. Each concerns only Decimals of negative scale, which no source
+corpus entry, and perhaps a mark in manifests; a change in what the compiled engine's exponent literals hold, and with
+it in equality; decisions for `toString` and `toRepresentation`; and expected failures on legend-engine's relational
+platforms for PCT tests that expect a negative scale. Each concerns only Decimals of negative scale, which no source
 checked has. It is recommended.
 
 ### 3.3 A Decimal is a number (not recommended)
@@ -412,6 +431,18 @@ scale records, and the compact form that it allows:
    Decimals. At compile time, that happens only to literals with exponents, which no source checked has. At run
    time, in the interpreted engine, it happens to values such as those of `BigDecimal.valueOf(double)`, whose
    negative scales often record Java's formatting rather than the data (section 2.1).
+6. **Agreement with legend-engine's compiler.** legend-engine compiles models with a compiler of its own, whose grammar
+   reads Float and Decimal literals as legend-pure's does (`CoreFragmentGrammar.g4:76` and `:78`, the same as
+   `M4Fragment.g4:19` and `:21`), so every canonical numeral of 3.2 and section 7 is a literal there too. Compiling Pure
+   text, it holds a Decimal literal as `BigDecimal` reads it (`DomainParseTreeWalker.java:1207`,
+   `ValueSpecificationBuilder.java:751`), so `1e3d` is (1, -3), as under 3.2, and its composer writes it back as `1E+3D`
+   (`HelperValueSpecificationGrammarComposer.java:234`), though the one for model-store data writes plain strings
+   (`ModelStoreDataGrammarComposer.java:239`). Under 3.1, legend-pure's compiler would hold (1000, 0) for the same
+   literal, and under 3.3, the number 1000. From JSON, in which SDLC projects store models, legend-engine reads a
+   Decimal with a point or an exponent through a `double`: `1e3d`, which it writes as `1E+3`, reads back as (10000, 1),
+   `7.50d` as (75, 1), and digits beyond a `double`'s are lost (verified with legend-engine's classes and Jackson
+   2.21.8). So under 3.2 the two compilers agree where legend-engine compiles text, and no option agrees with its
+   reading of JSON.
 
 Neither option keeps a literal's notation: under 3.2, `1.5e3d`, `15e2d`, and `0.15e4d` are one Decimal, as `007.50d`
 and `7.50d` are under both.
@@ -419,11 +450,12 @@ and `7.50d` are under both.
 **The weighing.** The record that 3.1 drops is one that Pure does not document and its `toString` does not show. At
 compile time it arises only from literals that no source checked uses, and at run time it often reflects Java's
 formatting. But dropping it is not free: holding every integer part in full lets Java's `BigInteger` bound the
-magnitudes that Pure can write (item 4). Keeping it, by 3.2, takes no new version (section 3.2), and what 3.2
-changes, in names, `toString`, `toRepresentation`, equality, and the compiled engine's exponent literals, touches
-only Decimals of negative scale. So 3.2 is recommended. 3.1 is the choice if Pure means a Decimal's scale never to
-be negative, accepting a bound on magnitude that Java sets. The two differ in files only for Decimals of negative
-scale, so either can follow the other later, at the cost of renaming those Decimals.
+magnitudes that Pure can write (item 4), and legend-engine's compiler keeps the record when it compiles text (item 6).
+Keeping it, by 3.2, takes no new version (section 3.2), and what 3.2 changes, in names, `toString`, `toRepresentation`,
+equality, the compiled engine's exponent literals, and PCT's expectations on relational platforms, touches only Decimals
+of negative scale. So 3.2 is recommended. 3.1 is the choice if Pure means a Decimal's scale never to be negative,
+accepting a bound on magnitude that Java sets. The two differ in files only for Decimals of negative scale, so either
+can follow the other later, at the cost of renaming those Decimals.
 
 ## 5. Comparison
 
@@ -440,6 +472,8 @@ scale, so either can follow the other later, at the cost of renaming those Decim
 | Compiled engine | unchanged | exponent literals gain negative scales | literals lose trailing zeros, and in the Float-like form whole ones gain `.0` |
 | Interpreted engine | no negative scales from the factory | `toString` must keep writing plain numerals | no trailing zeros from the factory, apart from the Float-like form's `.0` |
 | `toRepresentation` | unchanged | must write exponents to read back | unchanged |
+| `1e3d == 1000d` | true in both engines | false in both engines | true in both engines |
+| legend-engine's compiler, given text | differs in negative scales | agrees | differs in negative scales and trailing zeros |
 
 The table leaves out section 7's exponents, which can join any of the three.
 
@@ -525,9 +559,10 @@ this.name = ((value.scale() < 0) || (value.scale() - value.precision() > K)) ?
 legend-pure (`assertEqWithinTolerance.pure:76`) needs 15, no Float literal in legend-engine needs more than 14, and no
 Decimal literal in either needs more than 2, which `0.000d` needs (`parseDecimal.pure:41`). Nor does any `.pure` file in
 either repository hold a plain numeral with more than 15, in code or in a string (all checked on 2026-11-29,
-legend-engine at `87300aee9cf`). So any K of 15 or more renames nothing in them. K cannot change later without renaming,
-so it is fixed once. One K for both types names `0.0000000000000001` and `0.0000000000000001d` alike. A larger K renames
-fewer names in models that were not checked, and a smaller one keeps plain names shorter.
+legend-engine at `87300aee9cf`). In legend-engine, the checks cover all 8,402 `.pure` files, not only the 2,957 that
+legend-pure compiles (section 1). So any K of 15 or more renames nothing in them. K cannot change later without
+renaming, so it is fixed once. One K for both types names `0.0000000000000001` and `0.0000000000000001d` alike. A larger
+K renames fewer names in models that were not checked, and a smaller one keeps plain names shorter.
 
 **The format.** Element version 1 writes Floats as it writes Decimals (`BaseV1.java:175`), and 3.2's escape works for
 them too: given a Float code without the point bit, followed by an empty digit string, released readers throw, as they
@@ -541,22 +576,45 @@ and `100000` as digit strings, and 3.2's `1e3d` stays `B8 80 40 31 40 33`. The s
 exponent, beside 3.2's Decimal with an exponent, and both carry the exponent's sign. Under 3.1 and 3.3, the form and the
 format gain the Decimal with an exponent as well, which they otherwise do without.
 
-**What else changes.** As under 3.2, every user of a name sees the exponent. `.par` archives carry it with no change.
-The interpreted engine's `toString` writes names (`ToString.java:56`), while the compiled engine writes a Float as a
-`double` without an exponent (`CompiledSupport.java:1273`), so beyond K the two would differ, as 3.2's Decimals would,
-unless the interpreted engine went on writing plain numerals. `toRepresentation` writes a Float as its `toString`
-(`toRepresentation.pure:47`), and a name with an exponent is a Float literal, so either way the result reads back as the
-same Float. The compiled engine builds Float literals from names (`JavaPurePrimitiveTypeMapping.java:108`), and Java
-reads a numeral with an exponent as the same `double` as the plain numeral of the same number. No `.pure` file checked
-holds a plain numeral with more than 15 padding zeros, so no expected text in them changes for a K of 15 or more.
+**What else changes.** Every user of a name sees the exponent, as under 3.2, and the values that Floats hold change
+beyond K:
+
+- **`.par` archives** carry the exponent with no change.
+- **The compiled engine** builds Float literals from names (`JavaPurePrimitiveTypeMapping.java:108`), and Java reads a
+  numeral with an exponent as the same `double` as the plain numeral of the same number, so it is unaffected.
+- **The interpreted engine's `toString`** writes names (`ToString.java:56`), while the compiled engine writes a Float as
+  a `double` without an exponent (`CompiledSupport.java:1273`), so beyond K the two would differ, as 3.2's Decimals
+  would. `toRepresentation` writes a Float as its `toString` (`toRepresentation.pure:47`), and a name with an exponent
+  is a Float literal, so either way the result reads back as the same Float.
+- **The interpreted engine's `format`** hands a Float's name to `FormatTools.appendFloatString` for `%f` and `%.Nf`
+  (`Format.java:163` and `:183`), which works on the text around the point. Given an exponent, `%f` writes the name, and
+  `%.Nf` gives wrong results or errors: `%.0f` gives `1` both for `1.0e100`, rather than a one followed by 100 zeros,
+  and for `1.0e-100`, rather than `0`; and `%.2f` throws for both (verified with `FormatTools`). The compiled engine
+  formats the plain string of a `double` (`PureStringFormat.java:137` and `:157`), and is unaffected. `FormatTools`
+  already fails on the exponents that its own rounding writes: today both engines format `0.00000001234567` with `%.10f`
+  as `1.23E-800000` (`FormatTools.java:222`, verified).
+- **The interpreted engine's `toDecimal`** makes a Decimal from a Float's name (`ToDecimal.java:64`, through
+  `PrimitiveUtilities.java:93`), so for `1.0e100` it would give (10, -99) rather than an unscaled integer of 102 digits
+  at scale 1, and for `1.0e-100`, (10, 101) rather than (1, 100). The first is a negative scale at run time, which 3.1's
+  factory would floor and 3.2 would name `10E99`. Both are what the compiled engine gives today, since it makes a
+  Decimal from `Double.toString` (`CoreHelper.java:600`).
+- **The values that Floats hold** change in the same way: beyond K a Float holds what its name reads back as, so
+  `1.0e100` holds (10, -99) and `1.0e-100` holds (10, 101). legend-engine's interpreted `toVariant` writes a Float's
+  `BigDecimal` as Jackson writes it (`ToVariant.java:111`), so `1.0e100` would come out as `1.0E+100` rather than its
+  plain numeral, and `1.0e-100` as `1.0E-100` rather than `1E-100` (verified with Jackson 2.21.8). Its `toJson` writes
+  Floats as `double`s (`ToJson.java:93`), and is unaffected.
+
+No literal or string in the sources checked needs more than 15 padding zeros, so for a K of 15 or more, only values
+computed beyond K could show these changes.
 
 **What it gains and what it costs.** Names and files grow with the digits that a value has, not with its magnitude: a
 name has at most K padding zeros, and beyond them an exponent. Neither the length of a `String` nor `BigInteger`'s range
 then bounds Floats, which only the specification's bounds and `BigDecimal`'s `int` scale do, and a Decimal's scale needs
 no bound below the greatest `int` for its name to fit. The costs are one more encoding in element version 1, with a mark
 for negative exponents, and the Float with an exponent in the form; a constant, K, fixed for good; the renaming of
-Floats and Decimals beyond K, which the sources checked do not have, after the scan that renaming needs; and, as under
-3.2, a decision for the interpreted engine's `toString`.
+Floats and Decimals beyond K, which the sources checked do not have, after the scan that renaming needs; and, beyond K,
+new results from the interpreted engine's `toString`, `format`, and `toDecimal`, unless they read plain numerals instead
+(section 9, item 6), and new JSON text from legend-engine's `toVariant`.
 
 **The alternative** is to keep plain names and state bounds tight enough to keep them short (section 9, item 3). Any
 bound that keeps names to a reasonable length is far tighter than Java's limits, and bounds at those limits allow names
@@ -646,3 +704,13 @@ If section 7's exponents are adopted too, under either rule:
 5. **Exponents for long runs of zeros** (section 7): whether to adopt them, for Floats and for Decimals of scale more
    than zero, and the limit K, which must be at least 15 for nothing in the sources checked to be renamed, and which
    cannot change later without renaming. Without them, the bounds of item 3 must also keep names to a reasonable length.
+6. **The interpreted engine's readers of names.** Under 3.2, or with section 7's exponents, the interpreted engine's
+   natives that make a result from a Float's or Decimal's name would see exponents: `toString` (`ToString.java:56`),
+   `format`'s `%f` and `%.Nf` (`Format.java:163` and `:183`), and `toDecimal` of a Float (`ToDecimal.java:64`, through
+   `PrimitiveUtilities.java:93`). Under 3.2 alone, only `toString` would see one, since `%f` takes no Decimal and
+   `toDecimal` returns a Decimal as it is. Recommended: they read the plain numeral that names the value today,
+   section 6's for a Float and the plain string for a Decimal, so that their results stay as they are, and names concern
+   only the compiled graph and its files. `toRepresentation`, which writes a Decimal as its `toString` followed by `D`
+   (`toRepresentation.pure:46`), then needs another way to write 3.2's `1E3D`. For `toDecimal`, reading names would
+   instead bring the interpreted engine's results beyond K, though not below it, to the compiled engine's (section 7);
+   which results the engines share is for PCT to pin.
