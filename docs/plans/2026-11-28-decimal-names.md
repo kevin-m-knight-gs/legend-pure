@@ -333,15 +333,15 @@ So choosing 3.2 or 3.1 also decides decision 11 for its recommended option.
   negative scales: `1e3d * 1.5d` goes from (15000, 1), written `1500.0`, to (15, -2), written `1500` (verified with
   `BigDecimal`). This is 3.1 in reverse: there the interpreted engine comes to agree with the compiled engine, and
   here the compiled engine with the interpreted one compiling from source.
-- **The interpreted engine's `toString`** writes a primitive's name (`ToString.java:56`), so it would write `1E3`,
-  while the compiled engine's writes the plain string (`CompiledSupport.java:1278`), `1000`. One of them has to change,
+- **The interpreted engine's `toString`** writes a primitive's name (`ToString.java:58`), so it would write `1E3`,
+  while the compiled engine's writes the plain string (`CompiledSupport.java:1371`), `1000`. One of them has to change,
   most simply the interpreted engine's, to go on writing plain numerals by reading a Decimal's plain string rather than
   its name (section 9, item 6).
-- **`toRepresentation`** writes a Decimal as its `toString` followed by `D` (`toRepresentation.pure:46`), so `1e3d`
-  would come out as `1000D`, which reads back as another Decimal. To read back as the same one, it would write the
-  canonical numeral: `1E3D`.
+- **`toRepresentation`** writes a Decimal as its `toString` followed by `D` (`ToRepresentation.java:91`,
+  `CompiledSupport.java:1279`), so `1e3d` would come out as `1000D`, which reads back as another Decimal. To read back
+  as the same one, it would write the canonical numeral: `1E3D`.
 - **Equality.** Both engines' equality compares Decimals by `equals` (`EqualityUtilities.java:71`,
-  `CompiledSupport.java:1010`), which for `BigDecimal` looks at scale. Today `1e3d == 1000d` is false in the interpreted
+  `CompiledSupport.java:1014`), which for `BigDecimal` looks at scale. Today `1e3d == 1000d` is false in the interpreted
   engine compiling from source, where `1e3d` holds (1, -3), and true in the compiled engine, which builds `1e3d` from
   its name, `1000`. Under 3.2 both engines hold (1, -3), and it is false in both, while under 3.1 and 3.3 it is true in
   both. So every option makes the engines agree, and PCT would pin the result.
@@ -582,19 +582,19 @@ beyond K:
 - **`.par` archives** carry the exponent with no change.
 - **The compiled engine** builds Float literals from names (`JavaPurePrimitiveTypeMapping.java:108`), and Java reads a
   numeral with an exponent as the same `double` as the plain numeral of the same number, so it is unaffected.
-- **The interpreted engine's `toString`** writes names (`ToString.java:56`), while the compiled engine writes a Float as
-  a `double` without an exponent (`CompiledSupport.java:1273`), so beyond K the two would differ, as 3.2's Decimals
-  would. `toRepresentation` writes a Float as its `toString` (`toRepresentation.pure:47`), and a name with an exponent
-  is a Float literal, so either way the result reads back as the same Float.
+- **The interpreted engine's `toString`** writes names (`ToString.java:58`), while the compiled engine writes a Float as
+  a `double` without an exponent (`CompiledSupport.java:1366`), so beyond K the two would differ, as 3.2's Decimals
+  would. `toRepresentation` writes a Float as its `toString` (`ToRepresentation.java:87`, `CompiledSupport.java:1288`),
+  and a name with an exponent is a Float literal, so either way the result reads back as the same Float.
 - **The interpreted engine's `format`** hands a Float's name to `FormatTools.appendFloatString` for `%f` and `%.Nf`
-  (`Format.java:163` and `:183`), which works on the text around the point. Given an exponent, `%f` writes the name, and
+  (`Format.java:159` and `:179`), which works on the text around the point. Given an exponent, `%f` writes the name, and
   `%.Nf` gives wrong results or errors: `%.0f` gives `1` both for `1.0e100`, rather than a one followed by 100 zeros,
   and for `1.0e-100`, rather than `0`; and `%.2f` throws for both (verified with `FormatTools`). The compiled engine
-  formats the plain string of a `double` (`PureStringFormat.java:137` and `:157`), and is unaffected. `FormatTools`
+  formats the plain string of a `double` (`PureStringFormat.java:136` and `:156`), and is unaffected. `FormatTools`
   already fails on the exponents that its own rounding writes: today both engines format `0.00000001234567` with `%.10f`
   as `1.23E-800000` (`FormatTools.java:222`, verified).
 - **The interpreted engine's `toDecimal`** makes a Decimal from a Float's name (`ToDecimal.java:64`, through
-  `PrimitiveUtilities.java:93`), so for `1.0e100` it would give (10, -99) rather than an unscaled integer of 102 digits
+  `PrimitiveUtilities.java:106`), so for `1.0e100` it would give (10, -99) rather than an unscaled integer of 102 digits
   at scale 1, and for `1.0e-100`, (10, 101) rather than (1, 100). The first is a negative scale at run time, which 3.1's
   factory would floor and 3.2 would name `10E99`. Both are what the compiled engine gives today, since it makes a
   Decimal from `Double.toString` (`CoreHelper.java:600`).
@@ -705,12 +705,12 @@ If section 7's exponents are adopted too, under either rule:
    than zero, and the limit K, which must be at least 15 for nothing in the sources checked to be renamed, and which
    cannot change later without renaming. Without them, the bounds of item 3 must also keep names to a reasonable length.
 6. **The interpreted engine's readers of names.** Under 3.2, or with section 7's exponents, the interpreted engine's
-   natives that make a result from a Float's or Decimal's name would see exponents: `toString` (`ToString.java:56`),
-   `format`'s `%f` and `%.Nf` (`Format.java:163` and `:183`), and `toDecimal` of a Float (`ToDecimal.java:64`, through
-   `PrimitiveUtilities.java:93`). Under 3.2 alone, only `toString` would see one, since `%f` takes no Decimal and
+   natives that make a result from a Float's or Decimal's name would see exponents: `toString` (`ToString.java:58`),
+   `format`'s `%f` and `%.Nf` (`Format.java:159` and `:179`), and `toDecimal` of a Float (`ToDecimal.java:64`, through
+   `PrimitiveUtilities.java:106`). Under 3.2 alone, only `toString` would see one, since `%f` takes no Decimal and
    `toDecimal` returns a Decimal as it is. Recommended: they read the plain numeral that names the value today,
    section 6's for a Float and the plain string for a Decimal, so that their results stay as they are, and names concern
    only the compiled graph and its files. `toRepresentation`, which writes a Decimal as its `toString` followed by `D`
-   (`toRepresentation.pure:46`), then needs another way to write 3.2's `1E3D`. For `toDecimal`, reading names would
-   instead bring the interpreted engine's results beyond K, though not below it, to the compiled engine's (section 7);
-   which results the engines share is for PCT to pin.
+   (`ToRepresentation.java:91`, `CompiledSupport.java:1279`), then needs another way to write 3.2's `1E3D`. For
+   `toDecimal`, reading names would instead bring the interpreted engine's results beyond K, though not below it, to the
+   compiled engine's (section 7); which results the engines share is for PCT to pin.

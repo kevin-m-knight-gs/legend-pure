@@ -91,7 +91,10 @@ byte identity's decision gate, at the end of its Phase 4: Option 4 fell short on
 of the canonical encoder wrote files smaller than today's at today's speed
 ([PELT compression measurements](2026-11-18-pelt-compression-measurements.md)), and on 2026-11-20 the gate chose
 Option 1, the canonical encoder, with its level-7-like setting. None of the largest models was measured, and the
-gate was decided without them.
+gate was decided without them. The fix for one of the departures that byte identity's Phase 0 draft lists is done
+too ([#1408]): an Integer literal of more than 20 characters whose value fits in a `long` no longer gets the big
+integer encoding, which changes only files that hold such a literal. None of the files checked in that phase holds
+one.
 
 1. **Now, in parallel:**
    - byte identity's Phase 0, the specification of the serializable form and the encoding, with the strings
@@ -128,3 +131,4 @@ gate was decided without them.
 [#1403]: https://github.com/finos/legend-pure/pull/1403
 [#1404]: https://github.com/finos/legend-pure/pull/1404
 [#1405]: https://github.com/finos/legend-pure/pull/1405
+[#1408]: https://github.com/finos/legend-pure/pull/1408

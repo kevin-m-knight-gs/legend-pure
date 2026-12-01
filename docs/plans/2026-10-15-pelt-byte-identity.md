@@ -604,9 +604,11 @@ it the three benefits above. Whether they are worth more than today's compressio
     differs from a `Long` 5, and V1 chooses between its two integer encodings by Java type too (`BaseV1.java:222`).
     Both are consistent today, because `ModelRepository` and the deserializer choose types the same way. The
     specification states the rules by value, as other languages need, and `Value` and the encoder follow them. One
-    case departs from the rule by value: `ModelRepository` makes an Integer literal of more than 20 characters a
-    `BigInteger` even when its value fits in a `long`, as `000000000000000000001` does, and V1 then writes the
-    big integer encoding (verified; `ModelRepository.java:602`). None occurs in the files checked in Phase 0.
+    case departed from the rule by value until [#1408]: `ModelRepository` made an Integer literal of more than 20
+    characters a `BigInteger` even when its value fits in a `long`, as `000000000000000000001` does, and V1 then
+    wrote the big integer encoding. Since [#1408], Integer names are parsed in one place, into the smallest type.
+    The fix changes only files that hold such a literal; the files checked in Phase 0 hold none, and every reader
+    reads both encodings.
   - **Compile states** are a set of named states. The bitset, which depends on the order of the `CompileState`
     enum, is V1's encoding of that set.
 - **Float and Decimal names.** A file holds each Float and Decimal as its instance's name, and loading builds the
@@ -770,10 +772,10 @@ It stands on its own and cites no plan, since the plans may never be merged.
   The vectors that the third review added, of string ID widths, wider lengths, values, and a manifest, were checked
   against Java in the same way, and against a second reader and writer written from the draft alone.
 - **Departures.** The draft's section 12 lists where the Java implementation departs from it, each a bug: for
-  example, the string index writer fails on strings such as `x[']`, and an Integer literal of more than 20
-  characters that fits in a `long` gets the big integer encoding. The fixes that change no file and add no error
+  example, the string index writer fails on strings such as `x[']`. The fixes that change no file and add no error
   can come at once, one per bug, except the one for Float and Decimal values (item 8), which follows decision 11
-  (Phase 1); the others, which change files or add errors, wait for a scan of existing models.
+  (Phase 1); the others, which change files or add errors, wait for a scan of existing models. [#1408] fixed
+  item 3, the big integer encoding of Integer literals whose values fit in a `long` (section 5).
 - **The reference ID parser.** `GraphPath.parse`, which reads reference IDs (`ReferenceIdResolverV1.java:55`),
   accepts more than the syntax (the draft's section 9.3). Some of that is by design and can stay: whitespace and
   `.p[name='k']`, which its tests pin (`TestGraphPath.java:818` to `:868`), `::` for the root package
@@ -1117,3 +1119,4 @@ critical path for the invariant.
 
 [#1401]: https://github.com/finos/legend-pure/pull/1401
 [#1402]: https://github.com/finos/legend-pure/pull/1402
+[#1408]: https://github.com/finos/legend-pure/pull/1408
