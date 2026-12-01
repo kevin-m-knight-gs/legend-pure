@@ -10,6 +10,8 @@ locale is required. [#1404] carried it out in legend-pure the same day. The defa
 decision 1 for serialization: PELT files hold well-formed UTF-8, existing versions keep the UTF-16 orders (O1),
 and path provider V1 allows only ASCII path segments. The byte-identity plan's Phase 0 draft,
 `docs/reference/pelt-format.md`, states them. On 2026-11-23, section 6.5 gained Windows device names outside ASCII.
+On 2026-12-01, sections 3 and 6.4 noted that `StringEscape` also writes the strings in `toRepresentation`'s text
+since [#1410].
 Related: [byte-identical PELT files](2026-10-15-pelt-byte-identity.md),
 [PELT consistency checks](2026-10-15-pelt-consistency-checks.md),
 [path provider and reference ID versions](2026-10-16-pelt-path-provider-and-reference-id-versions.md), and the
@@ -181,15 +183,15 @@ The functions' documentation speaks of characters without defining them. In both
 
 | Function | Unit or rule | Code |
 |---|---|---|
-| `length` | UTF-16 code units | `CompiledSupport.java:1569`; interpreted `Length.java:49` |
-| `substring`, `substr` | UTF-16 indexes; can split a pair | `CompiledSupport.java:1546`; `SubString.java:56` |
-| `indexOf`, `lastIndexOf`, `idxOf` | UTF-16 indexes | `CompiledSupport.java:1531` |
+| `length` | UTF-16 code units | `CompiledSupport.java:1662`; interpreted `Length.java:49` |
+| `substring`, `substr` | UTF-16 indexes; can split a pair | `CompiledSupport.java:1639`; `SubString.java:56` |
+| `indexOf`, `lastIndexOf`, `idxOf` | UTF-16 indexes | `CompiledSupport.java:1624` |
 | `reverseString` | Code points: `StringBuilder.reverse` keeps pairs together (verified) | `CoreHelper.java:1220`; `ReverseString.java:51` |
 | `toUpper`, `toLower` | Java's full case mapping in the root locale (the JVM's default locale before [#1404]; the Java platform binding's generated code still uses the default, 1.7); the length can change (U+00DF uppercases to `SS`) | `CoreHelper.java:1225` and `:1230`; `ToUpper.java:52` |
 | `trim` | Removes code points up to U+0020 (`String.trim`) | `CoreHelper.java:1235`; `Trim.java:51` |
 | `ltrim`, `rtrim` | Remove Java whitespace (`StringUtils.stripStart` and `stripEnd`), so they disagree with `trim`: only `trim` removes U+0001, and only `ltrim` and `rtrim` remove U+2003 (verified) | `CoreHelper.java:1240`; `LTrim.java:52` |
-| `split` | `StringTokenizer`: the separator is a set of code points, and empty pieces are dropped, though the documentation says the separator is matched literally. `'ab'->split('ba')` returns an empty collection (verified). | `CompiledSupport.java:207`; `Split.java:54` |
-| `compare`, `sort`, `<` | UTF-16 code unit order (`String.compareTo`) | `CompiledSupport.java:583` |
+| `split` | `StringTokenizer`: the separator is a set of code points, and empty pieces are dropped, though the documentation says the separator is matched literally. `'ab'->split('ba')` returns an empty collection (verified). | `CompiledSupport.java:211`; `Split.java:54` |
+| `compare`, `sort`, `<` | UTF-16 code unit order (`String.compareTo`) | `CompiledSupport.java:587` |
 | `ascii` (legend-engine) | The first UTF-16 code unit | `FunctionsHelper.java:285` |
 | `char` (legend-engine) | The argument cut to 16 bits | `FunctionsHelper.java:290` |
 | `encodeBase64`, `decodeBase64`, `encrypt`, `decrypt` (legend-engine) | UTF-8 in compiled mode; the platform default charset in interpreted mode | `FunctionsHelper.java:249`; `EncodeBase64.java:52`; `Cipher.java:56` |
@@ -288,7 +290,7 @@ character, so nothing reports it.
   device name once a path has a directory, so `NUL.pelt` and `CON.pelt` are ordinary file names there (verified).
   Earlier Windows versions reserve `CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9`, and `LPT1` to `LPT9`, with or
   without an extension.
-- **Numbers as text.** Pure renders Floats with `DecimalFormat` and English symbols (`CompiledSupport.java:134`),
+- **Numbers as text.** Pure renders Floats with `DecimalFormat` and English symbols (`CompiledSupport.java:138`),
   which does not depend on the locale, and gave the same output on JDK 17 and 25 for 200,008 doubles (verified).
   `Double.toString` changed in JDK 19: 2,695 of 1,000,008 doubles print differently on JDK 17 and 25, such as
   `2.0E23`, which JDK 17 prints as `1.9999999999999998E23` (verified). Anything that renders Floats with
@@ -330,6 +332,8 @@ it the question of how to store one. Enforcement points:
 - **Literals:** an unpaired surrogate escape is a parse error, with its position (legend-pure's `StringEscape`, and
   legend-engine's `PureGrammarParserUtility.fromGrammarString`). A pair of escapes stays valid. A code point
   escape, such as `\u{1F600}`, would let a supplementary character be written as one escape (decision 12).
+  `toRepresentation` writes an unpaired surrogate as such an escape (6.4), so its text for a string that holds one
+  would not read back until the points below leave no such string.
 - **Functions that create strings:** `substring` and its relatives under UTF-16 indexes, which cannot split a
   character under code point indexes (section 5); legend-engine's `char`, which should reject surrogates and values
   above U+10FFFF; and decoding functions such as `decodeBase64`, which should decode strictly.
@@ -470,7 +474,9 @@ text for every code unit, for a sample of supplementary characters, and for unpa
 gives the same results on 45 edge cases (verified). [#1402], the first step of section 8's item 9, replaced the
 library with legend-pure's own code, with no change in behavior, and with tests that pin the escape of every code
 unit and what `unescape` accepts. m4 no longer depends on commons-lang3. The byte-identity plan's section 5 does the
-same for the file-name hash, for the same reason.
+same for the file-name hash, for the same reason. Since [#1410], `escape` also writes the strings in the text of
+`toRepresentation` and of `format`'s `%r`, in both engines, so that the text reads back as the same string, and a
+change to what it writes changes that text as well.
 
 **Readers accept more than writers write.** `GraphPath.parse` reads a key with `StringEscape.unescape`, which also
 accepts the escapes that section 8's item 9 lists, except those with fewer than four hex digits, which it rejects.
@@ -697,7 +703,7 @@ For the recommended combination. Items marked *now* are the hazards of section 8
   document's text, or negotiate `utf-32`; that covers the twelve language server files that use columns, semantic
   token lengths and the debug adapter among them, and `PureTools.java`.
 - **String functions (L2):** `length`, `substring`, `indexOf`, and `lastIndexOf` in both engines
-  (`CompiledSupport.java:1531` to `:1572`, and the interpreted natives), through a shared helper for code point
+  (`CompiledSupport.java:1624` to `:1665`, and the interpreted natives), through a shared helper for code point
   offsets; PCT tests with supplementary characters; documentation that defines a character; and `split` and `trim`
   as decided.
 - **Serialization:** writers reject unpaired surrogates; non-ASCII path segments are a build-time error, and so are
@@ -831,3 +837,4 @@ In one table:
 [#1403]: https://github.com/finos/legend-pure/pull/1403
 [#1404]: https://github.com/finos/legend-pure/pull/1404
 [#1405]: https://github.com/finos/legend-pure/pull/1405
+[#1410]: https://github.com/finos/legend-pure/pull/1410
