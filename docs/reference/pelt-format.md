@@ -1,6 +1,6 @@
 # PELT format
 
-Status: draft, 2026-11-24. This document describes the PELT files that legend-pure writes and reads at `a67907c83`.
+Status: draft, 2026-12-01. This document describes the PELT files that legend-pure writes and reads at `a67907c83`.
 Three rules in it were decided on 2026-11-20: strings in files are well-formed UTF-8 (section 2.1), existing
 versions keep their UTF-16 orders (section 2.3), and path segments under path provider version 1 are ASCII
 (section 8.2). Three parts are proposals, not yet decided: the digest encoding (section 10), the text encoding
@@ -860,11 +860,11 @@ A back reference is an object with one key, its kind: `application`, `modelEleme
 
 ## 12. Departures of the Java implementation
 
-Each of these is a bug in legend-pure at `a67907c83`. A fix that changes no file and adds no error can be made at
-once, unless the rule it follows is still a proposal, as section 5.1's rule for numerals is (item 8). A fix that
-changes files written today, as the fixes for items 3 and 6 do where a file holds such an Integer or such a tie, comes
-after a scan of existing models shows which it affects, and so does one that adds an error, as the fixes for
-items 1, 4, 5, 7, and 9 do.
+Each of these is a bug in legend-pure at `a67907c83`; item 3 has since been fixed, at `fcb71386c`. A fix that changes
+no file and adds no error can be made at once, unless the rule it follows is still a proposal, as section 5.1's rule
+for numerals is (item 8). A fix that changes files written today, as the fix for item 6 does where a file holds such
+a tie, comes after a scan of existing models shows which it affects, and so does one that adds an error, as the fixes
+for items 1, 4, 5, 7, and 9 do.
 
 1. **Unpaired surrogates** are written as `?` (`0x3F`), without an error, since `String.getBytes` replaces them
    (`StringWriterV3.java:134`). Section 2.1 requires an error.
@@ -875,7 +875,8 @@ items 1, 4, 5, 7, and 9 do.
    `a.x[']`. Fixing it changes no file, since no file can hold one.
 3. **Integers with leading zeros.** An Integer literal of more than 20 characters becomes a `BigInteger`, even when
    its value fits in an `i64`, as `000000000000000000001` does (`ModelRepository.java:602`). Element version 1 then
-   writes it in the big integer form, which section 6.2 reserves for values outside the `i64` range.
+   writes it in the big integer form, which section 6.2 reserves for values outside the `i64` range. Fixed at
+   `fcb71386c`, after which element version 1 writes such an Integer as section 6.2 requires.
 4. **Metadata version 1 drops dependencies.** It writes a manifest that has dependencies without them, rather than
    rejecting it (section 7.3).
 5. **Source IDs of instances.** Element version 1 writes one source ID for the element, and does not check that each
