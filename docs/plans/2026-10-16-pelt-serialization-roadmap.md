@@ -1,6 +1,6 @@
 # PELT serialization plans: roadmap
 
-Status: 2026-10-16, last updated 2026-11-24.
+Status: 2026-10-16, last updated 2026-12-02.
 
 Three plans change PELT serialization. A fourth document sets out options for handling strings across platforms
 and languages: some of its decisions become rules in the byte-identity specification, and the rest reach beyond
@@ -84,17 +84,17 @@ how they depend on each other, the rules they share, and the order to do them in
 ## Order
 
 The versions plan's Phase 1, which fixed latent bugs, is done. So is the buffering that byte identity's Phase 4
-measurements recommended ([#1401]), which changes no file. So are two of the strings document's hazard fixes: the
-default-locale fixes ([#1403], and [#1404] for its decision 11), and the first step for `StringEscape` ([#1402]),
-after which legend-pure's own code writes the reference ID escapes that byte identity's Phase 0 specifies. So is
-byte identity's decision gate, at the end of its Phase 4: Option 4 fell short on size in directories, a prototype
-of the canonical encoder wrote files smaller than today's at today's speed
-([PELT compression measurements](2026-11-18-pelt-compression-measurements.md)), and on 2026-11-20 the gate chose
-Option 1, the canonical encoder, with its level-7-like setting. None of the largest models was measured, and the
-gate was decided without them. The fix for one of the departures that byte identity's Phase 0 draft lists is done
-too ([#1408]): an Integer literal of more than 20 characters whose value fits in a `long` no longer gets the big
-integer encoding, which changes only files that hold such a literal. None of the files checked in that phase holds
-one.
+measurements recommended ([#1401]), which changes no file. So are three of the strings document's hazard fixes, in
+legend-pure: the default-locale fixes ([#1403], and [#1404] for its decision 11), the default-charset fixes
+([#1405]), and the first step for `StringEscape` ([#1402]), after which legend-pure's own code writes the reference
+ID escapes that byte identity's Phase 0 specifies. So is byte identity's decision gate, at the end of its Phase 4:
+Option 4 fell short on size in directories, a prototype of the canonical encoder wrote files smaller than today's
+at today's speed ([PELT compression measurements](2026-11-18-pelt-compression-measurements.md)), and on 2026-11-20
+the gate chose Option 1, the canonical encoder, with its level-7-like setting. None of the largest models was
+measured, and the gate was decided without them. The fix for one of the departures that byte identity's Phase 0
+draft lists is done too ([#1408]): an Integer literal of more than 20 characters whose value fits in a `long` no
+longer gets the big integer encoding, which changes only files that hold such a literal. None of the files checked
+in that phase holds one.
 
 1. **Now, in parallel:**
    - byte identity's Phase 0, the specification of the serializable form and the encoding, with the strings
@@ -107,8 +107,9 @@ one.
      and for the bugs in the reference ID parser that its first review found, which reject no ID that a writer wrote
      (byte identity's Phase 0), one per bug. The one for Float and Decimal values waits for byte identity's decision 11
      (its Phase 1);
-   - the strings document's remaining hazard fixes (its section 8), one per bug, beginning with merging the
-     default-charset fixes for legend-pure ([#1405]); and its scans of existing models;
+   - the strings document's remaining hazard fixes (its section 8), one per bug, beginning with two checks that
+     keep legend-pure's fixes from being undone: the build rule against default-charset calls (its item 1), and
+     test runs under another charset and another locale (its item 8); and its scans of existing models;
    - choosing, outside these plans, a rule for canonical Decimal names, the expected way to meet byte identity's
      decision 14. That decision requires each Float and Decimal in the compiled graph to hold the value its name
      writes, so that files read back with nothing lost, and today a Decimal with a negative scale, such as `1e3d`,
