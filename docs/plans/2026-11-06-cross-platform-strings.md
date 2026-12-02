@@ -6,12 +6,12 @@ section 8's item 2 and the first step of its item 9 went into review, and sectio
 Turkish default locale, `/` parses with the wrong precedence rather than failing to compile. Both are merged:
 [#1402] on 2026-11-19 and [#1403] on 2026-11-20. Decision 11 was made on 2026-11-20: `Locale.ROOT` wherever a
 locale is required. [#1404] carried it out in legend-pure the same day. The default-charset fixes for legend-pure
-(section 8, item 1) went into review on 2026-11-20 as [#1405]. Decisions 9 and 10 were also made on 2026-11-20, and
-decision 1 for serialization: PELT files hold well-formed UTF-8, existing versions keep the UTF-16 orders (O1),
-and path provider V1 allows only ASCII path segments. The byte-identity plan's Phase 0 draft,
-`docs/reference/pelt-format.md`, states them. On 2026-11-23, section 6.5 gained Windows device names outside ASCII.
-On 2026-12-01, sections 3 and 6.4 noted that `StringEscape` also writes the strings in `toRepresentation`'s text
-since [#1410].
+(section 8, item 1) went into review on 2026-11-20 as [#1405], which was merged on 2026-12-02. Decisions 9 and 10
+were also made on 2026-11-20, and decision 1 for serialization: PELT files hold well-formed UTF-8, existing versions
+keep the UTF-16 orders (O1), and path provider V1 allows only ASCII path segments. The byte-identity plan's Phase 0
+draft, `docs/reference/pelt-format.md`, states them. On 2026-11-23, section 6.5 gained Windows device names outside
+ASCII. On 2026-12-01, sections 3 and 6.4 noted that `StringEscape` also writes the strings in `toRepresentation`'s
+text since [#1410].
 Related: [byte-identical PELT files](2026-10-15-pelt-byte-identity.md),
 [PELT consistency checks](2026-10-15-pelt-consistency-checks.md),
 [path provider and reference ID versions](2026-10-16-pelt-path-provider-and-reference-id-versions.md), and the
@@ -51,7 +51,8 @@ by tests on Temurin JDK 25.0.5, and by small programs on JDK 11, 17, and 25. Sta
 after those fixes merged, were checked at legend-pure `bfc29ad40` and legend-engine `cb5d33f4c65`, by reading the
 code and with small programs on Temurin JDK 25.0.5. Statements corrected on 2026-11-22 were checked at legend-pure
 `a67907c83`, legend-engine `cb5d33f4c65`, and legend-shared `f9b8089`, by reading the code. The legend-pure line
-references in sections 1.3 and 1.4 are to `a67907c83`.
+references in sections 1.3 and 1.4 are to `a67907c83`. Statements updated on 2026-12-02, after [#1405] was merged,
+were checked at legend-pure `b17d33644`, by reading the change and scanning the sources.
 
 ## Terms
 
@@ -235,16 +236,18 @@ character, so nothing reports it.
   default from the locale, which in minimal containers is often the C locale, and so ASCII. legend-engine builds on
   JDK 17, and legend-pure supports JDK 11 to 25. Code that uses the default charset therefore behaves differently
   with the OS, the locale, and the JDK:
-  - legend-pure, at `a67907c83`: the output that the test runner captures from each test (`TestRunner.java:173` to
-    `:190`), service URL arguments (`PurePattern.java:108`), CSV files (`CsvReader.java:72`), and Java sources that
-    javac finds on the class path (`MemoryFileManager.java:60`), each verified by a test that fails under a
-    windows-1252 default charset; skipping a CSV file's start lines, which compared the separator's bytes with
-    characters cut to their low byte, so that U+010D before a line feed passed for a carriage return whatever the
-    charset (`CsvReader.java:111`, verified); and the `.par` indexes (`PureRepositoryJarBuilder.java:126` and
-    `:155`, `PureRepositoryJarMetadata.java:96` to `:124`), which hold element paths, ASCII today because the
-    grammars allow only ASCII names. Pure source IDs are ASCII too (`CodeStorageTools.java:29`), so the code
-    coverage files, which hold only source IDs and numbers, never depended on the charset. A scan of the compiled
-    classes for default-charset calls found these, and many in tests. Section 8's item 1 has the fixes ([#1405]);
+  - legend-pure, until [#1405] (the line references are to the code before it, at `a67907c83`): the output that the
+    test runner captured from each test (`TestRunner.java:173` to `:190`), service URL arguments
+    (`PurePattern.java:108`), CSV files (`CsvReader.java:72`), and Java sources that javac finds on the class path
+    (`MemoryFileManager.java:60`), each verified by a test that fails under a windows-1252 default charset; skipping
+    a CSV file's start lines, which compared the separator's bytes with characters cut to their low byte, so that
+    U+010D before a line feed passed for a carriage return whatever the charset (`CsvReader.java:111`, verified);
+    and the `.par` indexes (`PureRepositoryJarBuilder.java:126` and `:155`, `PureRepositoryJarMetadata.java:96` to
+    `:124`), which hold element paths, ASCII today because the grammars allow only ASCII names. Pure source IDs are
+    ASCII too (`CodeStorageTools.java:29`), so the code coverage files, which hold only source IDs and numbers,
+    never depended on the charset. A scan of the compiled classes for default-charset calls found these, and many in
+    tests. [#1405] fixed them all (section 8, item 1), and a scan of the sources at `b17d33644`, tests included,
+    found none left;
   - legend-engine: the interpreted `encodeBase64`, `encrypt`, and `decrypt` (`EncodeBase64.java:52`,
     `Cipher.java:56`, and `Decipher.java:56` and `:63`), whose compiled counterparts use UTF-8, so the two modes
     disagree for non-ASCII text on Windows with JDK 17; JSON property encryption
@@ -614,15 +617,15 @@ serialization.
 Each is a small, separate fix that can start now:
 
 1. **Default charset.** Name UTF-8 at the sites in 1.7, and add a build rule that forbids default-charset APIs. In
-   legend-pure, [#1405], in review, makes the fixes: one commit per bug, each with a test that fails without its fix
-   under a windows-1252 default charset (`-Dfile.encoding=windows-1252`, which JDK 25 honors), one commit for the
-   sites with no effect today, and one for tests. For the build rule, the forbidden-apis Maven plugin's `check` and
-   `testCheck` goals with signatures for the default-charset APIs alone, since its bundled `jdk-unsafe` signatures
-   also forbid every `String.format` without a locale, even where the output cannot depend on one (item 2), and the
-   default time zone. Whether its current version runs on JDK 25, which the build uses, is not yet checked. The rule
-   cannot see a `null` charset argument (`MemoryFileManager`'s case), defaults inside other libraries, or the Java
-   that the compiled engine generates and compiles at run time. Elsewhere, legend-engine's and legend-shared's sites
-   in 1.7 remain.
+   legend-pure, [#1405] made the fixes: one commit per bug, each with a test that fails without its fix under a
+   windows-1252 default charset (`-Dfile.encoding=windows-1252`, which JDK 25 honors), one commit for the sites with
+   no effect today, and one for tests. The build rule remains to be added. For it, use the forbidden-apis Maven
+   plugin's `check` and `testCheck` goals with signatures for the default-charset APIs alone, since its bundled
+   `jdk-unsafe` signatures also forbid every `String.format` without a locale, even where the output cannot depend
+   on one (item 2), and the default time zone. Whether its current version runs on JDK 25, which the build uses, is
+   not yet checked. The rule cannot see a `null` charset argument (`MemoryFileManager` passed one until [#1405]),
+   defaults inside other libraries, or the Java that the compiled engine generates and compiles at run time.
+   Elsewhere, legend-engine's and legend-shared's sites in 1.7 remain.
 2. **Default locale.** Use `Locale.ROOT` for anything that becomes an identifier: the M3 parser's operator names,
    legend-sdlc's artifact IDs, the generators, and the default overloads in `TextTools`. In legend-pure, [#1403]
    made these fixes, one commit per bug: the sites in 1.7 except Pure's `toUpper` and `toLower`, the sites found
@@ -715,8 +718,8 @@ For the recommended combination. Items marked *now* are the hazards of section 8
 - **Corpus** (its Phase 3): supplementary characters in strings, in quoted property names, and before tokens on the
   same line; U+E000 to U+FFFF beside supplementary characters, for order; and sources with CRLF, CR only, and a
   BOM.
-- **Now:** merge the default-charset fixes ([#1405], section 8's item 1), then add the build rule and the continuous
-  integration run that keep them fixed (items 1 and 8). The default-locale fixes are done ([#1403] and [#1404]).
+- **Now:** add the build rule and the continuous integration run that keep the default-charset and default-locale
+  fixes from being undone (section 8's items 1 and 8). The fixes are done ([#1403], [#1404], and [#1405]).
 - **One home for the rules:** m4's tools package, for example an extension of `TextTools`, holding code point
   length and slicing, the O1 and O3 comparators, strict decoding, BOM removal, line terminators, and conversion
   between code point and UTF-16 columns. legend-engine and the language server then use the same code.
@@ -787,10 +790,10 @@ In one table:
 ## 11. Order of work
 
 1. **Now, independently:** the fixes in section 8, one per bug, of which item 2 and the first step of item 9 are
-   done ([#1403], [#1404], and [#1402]), and item 1 is in review for legend-pure ([#1405]); the scans (escapes in
-   literals, unpaired surrogates, non-ASCII path segments, case-only collisions, and device names); and PCT tests
-   that record each store's current results for supplementary characters, with exclusions where needed, so that the
-   differences are visible before L2 changes them.
+   done ([#1403], [#1404], and [#1402]), and item 1 is done in legend-pure ([#1405]) except for its build rule; the
+   scans (escapes in literals, unpaired surrogates, non-ASCII path segments, case-only collisions, and device
+   names); and PCT tests that record each store's current results for supplementary characters, with exclusions
+   where needed, so that the differences are visible before L2 changes them.
 2. **With the byte-identity plan's Phases 0 and 3:** the string rules of this document's 6.1 to 6.5 in
    `pelt-format.md` (its sections 2, 8, and 9), and the corpus cases. Phase 0's draft of 2026-11-20 states the
    rules; the corpus cases remain.
