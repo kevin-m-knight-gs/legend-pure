@@ -1,6 +1,6 @@
 # PELT serialization plans: roadmap
 
-Status: 2026-10-16, last updated 2026-12-02.
+Status: 2026-10-16, last updated 2026-12-09.
 
 Three plans change PELT serialization. A fourth document sets out options for handling strings across platforms
 and languages: some of its decisions become rules in the byte-identity specification, and the rest reach beyond
@@ -119,7 +119,10 @@ in that phase holds one.
    calls for, in a plan of their own; and the versions plan's Phase 2 once the specification is merged.
 3. **Then:** the consistency checks, with Phases 1 and 2 in one release, once byte identity's Phase 3, the
    compiler fixes that its Phase 2 calls for, and the versions plan's Phase 2 are done.
-   Meanwhile, byte identity's Phase 5, which adopts the canonical encoder.
+   Meanwhile, byte identity's Phase 5, which adopts the canonical encoder. It began on 2026-12-09, ahead of this
+   order, since its encoder and the switch of the compressing extensions wait for nothing: both are on a branch,
+   and the specification now specifies the encoder. Its corpus files and its canonicality check still wait for
+   byte identity's Phase 3.
 4. **When wanted:** byte identity's Phase 6, rules for compilers and a second implementation, with the non-Java
    work, once the strings document's decisions on coordinates (its decisions 3 to 5) are made; and the versions
    plan's Phase 3, with the first new version of either extension.
