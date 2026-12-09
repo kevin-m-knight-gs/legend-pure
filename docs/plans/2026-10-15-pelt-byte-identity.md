@@ -6,7 +6,9 @@ first two reviews, on 2026-11-21, corrected it, and the first found bugs in the 
 third, on 2026-11-22, corrected it and added test vectors, and decision 14, on Float and Decimal names, was made
 the same day and revised on 2026-11-23. On 2026-11-24, it was reframed as a requirement of fidelity: each Float and
 Decimal in the compiled graph holds the value its name writes. Canonical Decimal names, by a rule chosen outside
-this plan, are the expected way to meet it (section 5).
+this plan, are the expected way to meet it (section 5). Phase 5 began on 2026-12-09, ahead of the roadmap's order:
+the encoder and the switch of the compressing extensions are on a branch, and the encoder's specification is in
+Phase 0's document.
 
 ## Goal
 
@@ -757,7 +759,8 @@ that Float and Decimal numerals compare as written are proposals, for decisions 
 2026-11-21, corrected it, and a third, on 2026-11-22, corrected it and added test vectors. On 2026-11-23, its note
 on Windows device names and the opening of its section 12, on when departures can be fixed, were revised, and on
 2026-11-24, its note on the numerals that Java's compiler writes was cut to what does not depend on Decimal's rule.
-It stands on its own and cites no plan, since the plans may never be merged.
+On 2026-12-09, Phase 5 added the canonical deflate encoder as its section 14, and its section 6.3 now requires the
+encoder's stream. It stands on its own and cites no plan, since the plans may never be merged.
 
 - **Checked against the files.** A reader and writer written in Python from the draft alone decoded every element
   and module metadata file of the 5.112.1 platform and pure jars and of 142 legend-engine jars at 5.3.1-SNAPSHOT,
@@ -971,6 +974,28 @@ The gate chose Option 1, with the level-7-like setting, on 2026-11-20.
   file. That checks the envelope rule as well.
 - **`FileSerializer` keeps comparing bytes** before rewriting a file. The first build after the switch rewrites
   each compressed file once, so output becomes byte-identical without a clean build.
+
+**Status (2026-12-09):** begun ahead of the roadmap's order, on branch `serialization/canonical_deflate`, since the
+encoder and the switch wait for no earlier phase. The corpus's files, `write(dump) == file`, and the canonicality
+check wait for Phases 1 to 3.
+
+- **The encoder** is `CanonicalDeflater`, in `legend-pure-m4`'s `org.finos.legend.pure.m4.tools`, with the
+  level-7-like setting alone and no settings to choose. It takes the whole input at once, and besides its input
+  and output, its working memory is fixed: the hash table, one window of hash links, and one block of symbols. Its
+  output matches the prototype's byte for byte on 3,000 fuzzed inputs and on every uncompressed file of the
+  measurements' corpora: 3,450 from legend-pure and 95,213 from legend-engine. Its tests carry the specification's
+  test vectors and the prototype's fuzzing.
+- **The specification moved** into Phase 0's document as its section 14, with its test vectors in section 13.
+  Section 6.3 now requires the canonical stream, and section 12 lists the JDK's zlib as departure 11 until the
+  switch is merged.
+- **The inflater check** passed: 7-Zip 24.09, whose inflater is its own and not zlib's, extracted the
+  specification's vectors, 2,000 generated inputs, and the 3,450 legend-pure files above, each wrapped in a zip
+  entry with its CRC-32, and every one matched its input. A change to the encoder before its first release needs
+  the check again.
+- **The compressing extensions switched:** `ConcreteElementSerializerV2` and `ModuleMetadataSerializerV3`, the
+  only two. Each buffers its uncompressed payload and compresses it at once. Their tests now compare with the
+  canonical encoder.
+- **`FileSerializer` needed no change:** it writes through `FileWriteTools.writeIfModified`, which compares bytes.
 
 ### Phase 6: rules for compilers, and a second implementation
 
