@@ -51,7 +51,7 @@ by tests on Temurin JDK 25.0.5, and by small programs on JDK 11, 17, and 25. Sta
 after those fixes merged, were checked at legend-pure `bfc29ad40` and legend-engine `cb5d33f4c65`, by reading the
 code and with small programs on Temurin JDK 25.0.5. Statements corrected on 2026-11-22 were checked at legend-pure
 `a67907c83`, legend-engine `cb5d33f4c65`, and legend-shared `f9b8089`, by reading the code. The legend-pure line
-references in sections 1.3 and 1.4 are to `a67907c83`. Statements updated on 2026-12-02, after [#1405] was merged,
+references in sections 1.3 and 1.4 are to `598375053`. Statements updated on 2026-12-02, after [#1405] was merged,
 were checked at legend-pure `b17d33644`, by reading the change and scanning the sources.
 
 ## Terms
@@ -184,15 +184,15 @@ The functions' documentation speaks of characters without defining them. In both
 
 | Function | Unit or rule | Code |
 |---|---|---|
-| `length` | UTF-16 code units | `CompiledSupport.java:1662`; interpreted `Length.java:49` |
-| `substring`, `substr` | UTF-16 indexes; can split a pair | `CompiledSupport.java:1639`; `SubString.java:56` |
-| `indexOf`, `lastIndexOf`, `idxOf` | UTF-16 indexes | `CompiledSupport.java:1624` |
-| `reverseString` | Code points: `StringBuilder.reverse` keeps pairs together (verified) | `CoreHelper.java:1220`; `ReverseString.java:51` |
-| `toUpper`, `toLower` | Java's full case mapping in the root locale (the JVM's default locale before [#1404]; the Java platform binding's generated code still uses the default, 1.7); the length can change (U+00DF uppercases to `SS`) | `CoreHelper.java:1225` and `:1230`; `ToUpper.java:52` |
-| `trim` | Removes code points up to U+0020 (`String.trim`) | `CoreHelper.java:1235`; `Trim.java:51` |
-| `ltrim`, `rtrim` | Remove Java whitespace (`StringUtils.stripStart` and `stripEnd`), so they disagree with `trim`: only `trim` removes U+0001, and only `ltrim` and `rtrim` remove U+2003 (verified) | `CoreHelper.java:1240`; `LTrim.java:52` |
-| `split` | `StringTokenizer`: the separator is a set of code points, and empty pieces are dropped, though the documentation says the separator is matched literally. `'ab'->split('ba')` returns an empty collection (verified). | `CompiledSupport.java:211`; `Split.java:54` |
-| `compare`, `sort`, `<` | UTF-16 code unit order (`String.compareTo`) | `CompiledSupport.java:587` |
+| `length` | UTF-16 code units | `CompiledSupport.java:1699`; interpreted `Length.java:49` |
+| `substring`, `substr` | UTF-16 indexes; can split a pair | `CompiledSupport.java:1676`; `SubString.java:56` |
+| `indexOf`, `lastIndexOf`, `idxOf` | UTF-16 indexes | `CompiledSupport.java:1661` |
+| `reverseString` | Code points: `StringBuilder.reverse` keeps pairs together (verified) | `CoreHelper.java:1229`; `ReverseString.java:51` |
+| `toUpper`, `toLower` | Java's full case mapping in the root locale (the JVM's default locale before [#1404]; the Java platform binding's generated code still uses the default, 1.7); the length can change (U+00DF uppercases to `SS`) | `CoreHelper.java:1234` and `:1239`; `ToUpper.java:52` |
+| `trim` | Removes code points up to U+0020 (`String.trim`) | `CoreHelper.java:1244`; `Trim.java:51` |
+| `ltrim`, `rtrim` | Remove Java whitespace (`StringUtils.stripStart` and `stripEnd`), so they disagree with `trim`: only `trim` removes U+0001, and only `ltrim` and `rtrim` remove U+2003 (verified) | `CoreHelper.java:1249`; `LTrim.java:52` |
+| `split` | `StringTokenizer`: the separator is a set of code points, and empty pieces are dropped, though the documentation says the separator is matched literally. `'ab'->split('ba')` returns an empty collection (verified). | `CompiledSupport.java:210`; `Split.java:54` |
+| `compare`, `sort`, `<` | UTF-16 code unit order (`String.compareTo`) | `CompiledSupport.java:605` |
 | `ascii` (legend-engine) | The first UTF-16 code unit | `FunctionsHelper.java:285` |
 | `char` (legend-engine) | The argument cut to 16 bits | `FunctionsHelper.java:290` |
 | `encodeBase64`, `decodeBase64`, `encrypt`, `decrypt` (legend-engine) | UTF-8 in compiled mode; the platform default charset in interpreted mode | `FunctionsHelper.java:249`; `EncodeBase64.java:52`; `Cipher.java:56` |
@@ -293,7 +293,7 @@ character, so nothing reports it.
   device name once a path has a directory, so `NUL.pelt` and `CON.pelt` are ordinary file names there (verified).
   Earlier Windows versions reserve `CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9`, and `LPT1` to `LPT9`, with or
   without an extension.
-- **Numbers as text.** Pure renders Floats with `DecimalFormat` and English symbols (`CompiledSupport.java:138`),
+- **Numbers as text.** Pure renders Floats with `DecimalFormat` and English symbols (`CompiledSupport.java:137`),
   which does not depend on the locale, and gave the same output on JDK 17 and 25 for 200,008 doubles (verified).
   `Double.toString` changed in JDK 19: 2,695 of 1,000,008 doubles print differently on JDK 17 and 25, such as
   `2.0E23`, which JDK 17 prints as `1.9999999999999998E23` (verified). Anything that renders Floats with
@@ -706,7 +706,7 @@ For the recommended combination. Items marked *now* are the hazards of section 8
   document's text, or negotiate `utf-32`; that covers the twelve language server files that use columns, semantic
   token lengths and the debug adapter among them, and `PureTools.java`.
 - **String functions (L2):** `length`, `substring`, `indexOf`, and `lastIndexOf` in both engines
-  (`CompiledSupport.java:1624` to `:1665`, and the interpreted natives), through a shared helper for code point
+  (`CompiledSupport.java:1661` to `:1702`, and the interpreted natives), through a shared helper for code point
   offsets; PCT tests with supplementary characters; documentation that defines a character; and `split` and `trim`
   as decided.
 - **Serialization:** writers reject unpaired surrogates; non-ASCII path segments are a build-time error, and so are
