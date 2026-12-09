@@ -979,12 +979,13 @@ The gate chose Option 1, with the level-7-like setting, on 2026-11-20.
 encoder and the switch wait for no earlier phase. The corpus's files, `write(dump) == file`, and the canonicality
 check wait for Phases 1 to 3.
 
-- **The encoder** is `CanonicalDeflater`, in `legend-pure-m4`'s `org.finos.legend.pure.m4.tools`, with the
-  level-7-like setting alone and no settings to choose. It takes the whole input at once, and besides its input
-  and output, its working memory is fixed: the hash table, one window of hash links, and one block of symbols. Its
-  output matches the prototype's byte for byte on 3,000 fuzzed inputs and on every uncompressed file of the
-  measurements' corpora: 3,450 from legend-pure and 95,213 from legend-engine. Its tests carry the specification's
-  test vectors and the prototype's fuzzing.
+- **The encoder** is `CanonicalDeflater`, with the level-7-like setting alone and no settings to choose. It lives
+  with the PELT serialization code, in `legend-pure-m3-core`'s `org.finos.legend.pure.m3.serialization.compiler`,
+  not among the general-purpose tools, since it exists for serialization alone and must not be changed for other
+  purposes. It takes the whole input at once, and besides its input and output, its working memory is fixed: the
+  hash table, one window of hash links, and one block of symbols. Its output matches the prototype's byte for byte
+  on 3,000 fuzzed inputs and on every uncompressed file of the measurements' corpora: 3,450 from legend-pure and
+  95,213 from legend-engine. Its tests carry the specification's test vectors and the prototype's fuzzing.
 - **The specification moved** into Phase 0's document as its section 14, with its test vectors in section 13.
   Section 6.3 now requires the canonical stream, and section 12 lists the JDK's zlib as departure 11 until the
   switch is merged.
