@@ -4,7 +4,9 @@ Status: draft, 2026-11-20, revised 2026-11-22. The decision gate adopted Option 
 level-7-like setting. This specification becomes normative when it moves into the format specification that
 Phase 0 writes, as [Phase 5](2026-10-15-pelt-byte-identity.md#phase-5-adopting-the-canonical-encoder) adopts the
 encoder. Since the format specification cites no plan, the move drops the phases, Option 1, the gate, and the names
-of the settings, and keeps the level-7-like setting's values alone.
+of the settings, and keeps the level-7-like setting's values alone. It moved on 2026-12-09, as the format
+specification's section 14, when Phase 5 began; legend-pure's encoder, `CanonicalDeflater`, matches the prototype
+byte for byte.
 
 This is the encoder that
 [Option 1 of the byte-identity plan](2026-10-15-pelt-byte-identity.md#option-1-a-specified-canonical-deflate-encoder)
