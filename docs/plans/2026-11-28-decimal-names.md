@@ -231,7 +231,7 @@ from `NumericUtilities.java:164`, which, with section 7's exponents, would inclu
 (section 7). That engine would no longer hold a negative scale at run time either, as it already holds only canonical
 Floats. Where a result showed one, as text such as `1E+3` or in the scale of a value computed from it, the interpreted
 engine's result changes. The compiled engine needs no change: its literals come from names, and its run-time Decimals
-(`CoreHelper.java:1180`) are its own choice. PCT tests should pin the cases in which the engines could differ.
+(`CoreHelper.java:1189`) are its own choice. PCT tests should pin the cases in which the engines could differ.
 
 What this rule gives up is the subject of section 4.
 
@@ -334,14 +334,14 @@ So choosing 3.2 or 3.1 also decides decision 11 for its recommended option.
   `BigDecimal`). This is 3.1 in reverse: there the interpreted engine comes to agree with the compiled engine, and
   here the compiled engine with the interpreted one compiling from source.
 - **The interpreted engine's `toString`** writes a primitive's name (`ToString.java:58`), so it would write `1E3`,
-  while the compiled engine's writes the plain string (`CompiledSupport.java:1371`), `1000`. One of them has to change,
+  while the compiled engine's writes the plain string (`CompiledSupport.java:1399`), `1000`. One of them has to change,
   most simply the interpreted engine's, to go on writing plain numerals by reading a Decimal's plain string rather than
   its name (section 9, item 6).
 - **`toRepresentation`** writes a Decimal as its `toString` followed by `D` (`ToRepresentation.java:91`,
-  `CompiledSupport.java:1279`), so `1e3d` would come out as `1000D`, which reads back as another Decimal. To read back
+  `CompiledSupport.java:1298`), so `1e3d` would come out as `1000D`, which reads back as another Decimal. To read back
   as the same one, it would write the canonical numeral: `1E3D`.
 - **Equality.** Both engines' equality compares Decimals by `equals` (`EqualityUtilities.java:71`,
-  `CompiledSupport.java:1014`), which for `BigDecimal` looks at scale. Today `1e3d == 1000d` is false in the interpreted
+  `CompiledSupport.java:1032`), which for `BigDecimal` looks at scale. Today `1e3d == 1000d` is false in the interpreted
   engine compiling from source, where `1e3d` holds (1, -3), and true in the compiled engine, which builds `1e3d` from
   its name, `1000`. Under 3.2 both engines hold (1, -3), and it is false in both, while under 3.1 and 3.3 it is true in
   both. So every option makes the engines agree, and PCT would pin the result.
@@ -583,8 +583,8 @@ beyond K:
 - **The compiled engine** builds Float literals from names (`JavaPurePrimitiveTypeMapping.java:108`), and Java reads a
   numeral with an exponent as the same `double` as the plain numeral of the same number, so it is unaffected.
 - **The interpreted engine's `toString`** writes names (`ToString.java:58`), while the compiled engine writes a Float as
-  a `double` without an exponent (`CompiledSupport.java:1366`), so beyond K the two would differ, as 3.2's Decimals
-  would. `toRepresentation` writes a Float as its `toString` (`ToRepresentation.java:87`, `CompiledSupport.java:1288`),
+  a `double` without an exponent (`CompiledSupport.java:1394`), so beyond K the two would differ, as 3.2's Decimals
+  would. `toRepresentation` writes a Float as its `toString` (`ToRepresentation.java:87`, `CompiledSupport.java:1307`),
   and a name with an exponent is a Float literal, so either way the result reads back as the same Float.
 - **The interpreted engine's `format`** hands a Float's name to `FormatTools.appendFloatString` for `%f` and `%.Nf`
   (`Format.java:159` and `:179`), which works on the text around the point. Given an exponent, `%f` writes the name, and
@@ -597,7 +597,7 @@ beyond K:
   `PrimitiveUtilities.java:106`), so for `1.0e100` it would give (10, -99) rather than an unscaled integer of 102 digits
   at scale 1, and for `1.0e-100`, (10, 101) rather than (1, 100). The first is a negative scale at run time, which 3.1's
   factory would floor and 3.2 would name `10E99`. Both are what the compiled engine gives today, since it makes a
-  Decimal from `Double.toString` (`CoreHelper.java:600`).
+  Decimal from `Double.toString` (`CoreHelper.java:609`).
 - **The values that Floats hold** change in the same way: beyond K a Float holds what its name reads back as, so
   `1.0e100` holds (10, -99) and `1.0e-100` holds (10, 101). legend-engine's interpreted `toVariant` writes a Float's
   `BigDecimal` as Jackson writes it (`ToVariant.java:111`), so `1.0e100` would come out as `1.0E+100` rather than its
@@ -711,6 +711,6 @@ If section 7's exponents are adopted too, under either rule:
    `toDecimal` returns a Decimal as it is. Recommended: they read the plain numeral that names the value today,
    section 6's for a Float and the plain string for a Decimal, so that their results stay as they are, and names concern
    only the compiled graph and its files. `toRepresentation`, which writes a Decimal as its `toString` followed by `D`
-   (`ToRepresentation.java:91`, `CompiledSupport.java:1279`), then needs another way to write 3.2's `1E3D`. For
+   (`ToRepresentation.java:91`, `CompiledSupport.java:1298`), then needs another way to write 3.2's `1E3D`. For
    `toDecimal`, reading names would instead bring the interpreted engine's results beyond K, though not below it, to the
    compiled engine's (section 7); which results the engines share is for PCT to pin.
