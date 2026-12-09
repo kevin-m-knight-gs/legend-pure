@@ -641,9 +641,11 @@ it the three benefits above. Whether they are worth more than today's compressio
   vectors, and credit Eclipse Collections (EPL-1.0 and EDL-1.0) as its source; base-32 digits `0-9a-v`
   (`Long.toUnsignedString(x, 32)`); left-padded with `0` to 13 characters.
 - **Keeping the file-name hash.** `SpreadFunctions` does not document its output as stable, so two writers with
-  different Eclipse Collections versions could name the same file differently. A copy of `longSpreadOne` in
-  `FilePathTools`, with tests that pin its output, removes that risk along with the runtime dependency; only the
-  credit remains. Specifying a hash of our own was considered instead, and rejected:
+  different Eclipse Collections versions could name the same file differently. A copy of `longSpreadOne` in path
+  provider V1's code, with tests that pin its output, removes that risk; only the credit remains. Path provider V1
+  names its files with a `FilePathFormatter` of its own, giving it that hash and stating every other setting (126
+  UTF-16 code units, base 32). `FilePathTools` keeps its own settings and hash for any other caller. Specifying a
+  hash of our own was considered instead, and rejected:
   - **Hashed names already exist.** legend-pure's own `platform_dsl_mapping` module has one, for the function
     `propertyMappingByPropertyNameAndTargetIdWithInlineResolution`. A function's element name includes its
     parameter and return types, so any module can produce one.
@@ -874,8 +876,11 @@ Exit: two builds can be compared by serializable form in any environment, whatev
 - **Make Decimals meet decision 14,** most likely with canonical names from a rule in the factory, beside Float's,
   once the rule is chosen (see [section 5](#5-other-details-a-specification-has-to-pin-down)). A rule that renames
   Decimals comes after a scan of the files it changes, and before Phase 3's corpus records Decimal names.
-- **Copy `longSpreadOne` into `FilePathTools`,** crediting Eclipse Collections, with tests that pin today's file
-  names (see [section 5](#5-other-details-a-specification-has-to-pin-down)). No file name changes.
+- **Copy `longSpreadOne` into path provider V1,** crediting Eclipse Collections, with tests that pin today's file
+  names (see [section 5](#5-other-details-a-specification-has-to-pin-down)). Path provider V1 names its files with
+  a `FilePathFormatter`, a general-purpose tool that takes every setting from its caller, the hash function among
+  them, so the hash lives with the format that fixes it. No file name changes. Done on 2026-12-10, ahead of the
+  rest of this phase, on branch `serialization/file_name_hash`.
 
 Exit: serializable forms, and builds written with element V1 and metadata V2, are identical across repeated builds
 and across the matrix, or every difference is recorded for the compiler plan.
@@ -1053,8 +1058,9 @@ critical path for the invariant.
 - **Comparisons by serializable form, and content digests,** change no file.
 - **Option 5's method for decompressed payloads,** added only if the plan settles there, has a default, so the
   interfaces stay compatible.
-- **The file-name hash does not change,** so no file name changes. The copy of `longSpreadOne` in `FilePathTools`
+- **The file-name hash does not change,** so no file name changes. The copy of `longSpreadOne` in path provider V1
   is tested to give today's names (see [section 5](#5-other-details-a-specification-has-to-pin-down)).
+  `FilePathTools` keeps its methods and their behavior, through a `FilePathFormatter` with its own settings.
 - **If a Phase 2 fix changes an uncompressed format,** it gets a new version through the existing extension
   mechanism, and readers keep the old version.
 - **Builds** place no new requirement on dependencies, under any option.

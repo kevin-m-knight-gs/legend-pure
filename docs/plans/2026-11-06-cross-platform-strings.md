@@ -564,6 +564,8 @@ reject octal escapes and dropped backslashes, since writers never write them.
     tables, or a weight of 3 for every byte outside ASCII.
   - Names stay readable. The locale and case issues remain.
   - A segment of 40 code units or fewer cannot exceed 120 bytes and needs no scan; a longer one takes one pass.
+  - `FilePathFormatter` (branch `serialization/file_name_hash`) can count UTF-8 bytes this way, with that shortcut,
+    so N2's length rule needs no new code. It does not normalize, so NFC stays the path provider's to apply.
 - **N3. Escape to ASCII, then apply V1's rule unchanged.** Replace each UTF-16 code unit outside the characters
   that existing names use (ASCII letters, digits, `_`, and `$`) with `-` and four lowercase hex digits, the unit
   that reference ID escapes use (6.4). The hash then runs over the escaped text.
