@@ -1,6 +1,7 @@
 # PELT format
 
-Status: draft, 2026-12-01. This document describes the PELT files that legend-pure writes and reads at `a67907c83`.
+Status: draft, 2026-12-09. This document describes the PELT files that legend-pure writes and reads at `a67907c83`,
+except that it specifies how to compress them (section 14), which legend-pure does not do yet (section 12, item 11).
 Three rules in it were decided on 2026-11-20: strings in files are well-formed UTF-8 (section 2.1), existing
 versions keep their UTF-16 orders (section 2.3), and path segments under path provider version 1 are ASCII
 (section 8.2). Three parts are proposals, not yet decided: the digest encoding (section 10), the text encoding
@@ -15,6 +16,7 @@ five files and one more for each element that the module's elements refer back t
 
 - the serializable form of each kind of file, which says what the file holds apart from any encoding (section 5);
 - the binary encodings that legend-pure writes and reads (sections 3, 4, 6, and 7);
+- the canonical deflate encoder, which compresses the payloads of the compressed versions (section 14);
 - where the files go (section 8), and the syntax of reference IDs (section 9);
 - a digest encoding and a content digest, both defined on serializable forms (section 10);
 - a text encoding of serializable forms, for test corpora (section 11).
@@ -38,10 +40,10 @@ Five extensions each have a version, chosen independently:
 | Path provider | 1 | 1 | 1 (section 8) |
 | Reference IDs | 1 | 1 | 1, its syntax only (section 9) |
 
-Element version 2 compresses element version 1's payload, and module metadata version 3 compresses version 2's.
-Element version 1 and metadata versions 1 and 2 were the defaults in earlier releases, so files written with them
-exist. String index versions 0 to 2 can be read, but version 3 has been the default since PELT serialization was
-added, so this document does not specify them.
+Element version 2 compresses element version 1's payload, and module metadata version 3 compresses version 2's, both
+with the canonical deflate encoder (section 14). Element version 1 and metadata versions 1 and 2 were the defaults in
+earlier releases, so files written with them exist. String index versions 0 to 2 can be read, but version 3 has been
+the default since PELT serialization was added, so this document does not specify them.
 
 A file's header names its element or metadata version. The string index version is the first field of each payload
 that has one, which for element version 2 and metadata version 3 is the inflated payload. The reference ID version of
@@ -282,12 +284,13 @@ metadata, and string index versions wrote them.
 
 **Rules for every form:**
 
-- Every encoding of a form is a function of the form alone, apart from compression: which deflate stream a writer
-  produces is not specified yet (section 6.3). For element version 2 and metadata version 3, a file's uncompressed
-  counterpart (sections 6.3 and 7.4) is a function of its form.
+- Every encoding of a form is a function of the form alone, compressed encodings included, since the canonical
+  deflate encoder fixes the deflate stream (section 14). For element version 2 and metadata version 3, a file's
+  uncompressed counterpart (sections 6.3 and 7.4) is a function of its form too.
 - A form keeps everything that any encoding keeps. So for conforming files written with the same versions, forms are
-  equal exactly when the files are equal, or, for element version 2 and metadata version 3, exactly when their
-  uncompressed counterparts are.
+  equal exactly when the files are equal, and, for element version 2 and metadata version 3, exactly when their
+  uncompressed counterparts are. Files whose deflate streams came from another encoder (section 6.3) compare by their
+  uncompressed counterparts.
 - An encoder must reject a form that its version cannot represent. It must never drop or alter part of one.
 
 ### 5.1 Elements
@@ -506,8 +509,10 @@ payload.
 The **uncompressed counterpart** of an element version 2 file is the file that element version 1 writes for the same
 form: the same header with the version 1, followed by the inflated payload.
 
-Which deflate stream a writer produces is not specified yet: legend-pure's Java implementation uses the JDK's zlib
-at level 7, whose output depends on the zlib build. A later revision will specify it.
+The deflate stream must be the one that the canonical deflate encoder writes for the payload (section 14), so that
+the file's bytes depend on its form alone. Readers inflate whatever raw deflate stream a file holds, without checking
+that it is that one: files whose streams came from other encoders exist, since legend-pure's Java implementation
+compresses with the JDK's zlib at level 7, whose output depends on the zlib build (section 12, item 11).
 
 ### 6.4 Compile states
 
@@ -585,9 +590,9 @@ form with dependencies. The other five kinds of file are the same as in version 
 
 ### 7.4 Metadata version 3
 
-The payload is version 2's payload for the same form, compressed as in element version 2 (section 6.3): one raw
-deflate stream that ends exactly at the end of the file. The uncompressed counterpart of a version 3 file is the file
-that version 2 writes for the same form.
+The payload is version 2's payload for the same form, compressed as in element version 2 (section 6.3): the
+canonical deflate encoder's stream for that payload, which ends exactly at the end of the file. The uncompressed
+counterpart of a version 3 file is the file that version 2 writes for the same form.
 
 ## 8. File layout, path provider version 1
 
@@ -864,7 +869,8 @@ Each of these is a bug in legend-pure at `a67907c83`; item 3 has since been fixe
 no file and adds no error can be made at once, unless the rule it follows is still a proposal, as section 5.1's rule
 for numerals is (item 8). A fix that changes files written today, as the fix for item 6 does where a file holds such
 a tie, comes after a scan of existing models shows which it affects, and so does one that adds an error, as the fixes
-for items 1, 4, 5, 7, and 9 do.
+for items 1, 4, 5, 7, and 9 do. The fix for item 11 changes every compressed file, but only in its deflate stream, so
+it changes no form and no uncompressed counterpart, every reader reads the new files, and it needs no scan.
 
 1. **Unpaired surrogates** are written as `?` (`0x3F`), without an error, since `String.getBytes` replaces them
    (`StringWriterV3.java:134`). Section 2.1 requires an error.
@@ -907,6 +913,10 @@ for items 1, 4, 5, 7, and 9 do.
     property it writes, but does not add it to the strings for the string index (`SerializerV1.java:195`), so it
     would throw if the string were not there for another reason. In the files checked, it always was. No file is
     affected.
+11. **Compression.** Element version 2 and metadata version 3 compress with the JDK's `Deflater` at level 7
+    (`ConcreteElementSerializerV2.java:50`, `ModuleMetadataSerializerV3.java:125`), not with the canonical deflate
+    encoder (section 14). `Deflater` delegates to the zlib that the JDK was built with, and zlib's output differs
+    between versions and builds, so the bytes of these files depend on the environment that wrote them.
 
 ## 13. Test vectors
 
@@ -1178,3 +1188,219 @@ The end line, 200, takes the source information to the 2-byte width:
 
 An encoder of metadata version 1 rejects this form, since it has a dependency (section 7.3). legend-pure's drops
 the dependency instead (section 12, item 4).
+
+**Canonical deflate (section 14).** Each input is defined so that any language can make it. The `lcg` inputs come
+from a generator that starts from x = 1, and for each byte sets x to (1,103,515,245 * x + 12,345) mod 2^31 and takes
+bits 16 to 23 of x. Text is ASCII.
+
+| Input | Bytes |
+|---|---|
+| `empty` | None |
+| `one-byte-00`, `one-byte-61`, `one-byte-ff` | The one byte `0x00`, `0x61`, or `0xFF` |
+| `abc-x10` | `abc` ten times |
+| `pangram-x2` | `The quick brown fox jumps over the lazy dog.` twice, with one space between |
+| `a-x1000000` | The byte `0x61`, 1,000,000 times |
+| `bytes-0-255-x4` | The bytes 0 to 255 in order, four times |
+| `lcg-100000` | 100,000 bytes from the generator |
+| `lines-5000` | For each n from 0 to 4,999, the line `line n: the quick brown fox jumps over the lazy dog`, with n in decimal, ending in a line feed |
+| `lcg-32768-copy-1000` | 32,768 bytes from the generator, followed by a copy of its first 1,000: a copy at exactly the window's distance |
+| `lcg-32769-copy-1000` | The same with 32,769 bytes, so the copy lies one byte beyond the window |
+| `pairs-8192` | The numbers 0 to 8,191, each as two bytes, high byte first: 16,384 bytes in which no three consecutive bytes recur, so 16,384 literals, exactly one group |
+
+Outputs are in hexadecimal when they have at most 6 bytes, and otherwise given by their SHA-256:
+
+| Input | Input bytes | Input SHA-256 | Output bytes | Output |
+|---|---|---|---|---|
+| `empty` | 0 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` | 2 | `03 00` |
+| `one-byte-00` | 1 | `6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d` | 3 | `63 00 00` |
+| `one-byte-61` | 1 | `ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb` | 3 | `4B 04 00` |
+| `one-byte-ff` | 1 | `a8100ae6aa1940d0b663bb31cd466142ebbdbd5187131b92d93818987832eb89` | 3 | `FB 0F 00` |
+| `abc-x10` | 30 | `ebae678bcd141cc9b9d532b264f854096b645af41490c787218299e1bbc6510e` | 6 | `4B 4C 4A C6 83 00` |
+| `pangram-x2` | 89 | `635241ac823ee4a81fbb410c92be616b0a89191083d8d7b5d232c823dc8df4f5` | 48 | `c7982026e28934394d2f5831f59e601c65002394e7953d4a4783d941c9b48a1d` |
+| `a-x1000000` | 1,000,000 | `cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0` | 986 | `648ecd686bb5cc814c8f02f5f10bce205f7307b0491a7700610c303adad5b1ce` |
+| `bytes-0-255-x4` | 1,024 | `785b0751fc2c53dc14a4ce3d800e69ef9ce1009eb327ccf458afe09c242c26c9` | 279 | `02fa4c1018d01746438abee71aab3879b4a9bf5d7662b7115423f3ea1bfb9b3c` |
+| `lcg-100000` | 100,000 | `1ef37abda5dc5ec15556f061d1a8fc9a547458583918dcca8d89c17b38f54fcd` | 100,035 | `74dcb44593bad6fd392425728d603d13774cd25edb29ce6e1ae4cc4a94554b34` |
+| `lines-5000` | 273,890 | `327c6f2071428ba1e777d790fc2246492101172b735e6f886b0258e8c2d7fa18` | 12,882 | `68a30b96ebcab289ba11a0a171c1c2029417b7ea5a9a0b44c69383e5aec2890d` |
+| `lcg-32768-copy-1000` | 33,768 | `5d579bc36184112cf0f4e4f423d4c8b793235fa8a26d55abb4be602178f3ebc4` | 32,828 | `92dd36412e0992aa33ea897f4004e07e09d18e7180a2a62ccee280ba0cf90166` |
+| `lcg-32769-copy-1000` | 33,769 | `c96d151822d3cac1a2e0b1db5f034a88e100d5b998961d87702a854749f48741` | 33,784 | `15d49ccd3dbfbca23b0fd2b2b15be3833e270fe3506be8daee2a0e805d2ad352` |
+| `pairs-8192` | 16,384 | `2b8bac8ddfa285d54974896f32ab0888489af08848483feff084df41ec4b92b8` | 14,866 | `e547c8f39062eb6e50a1dde86387f582ce78cd57ba52762845a7e9981aad3375` |
+
+Between them, the vectors cover empty input, one byte, a long run of one byte, random data, which is stored, input
+longer than the window, and input longer than one block. `pairs-8192` is one dynamic block, with BFINAL set, since a
+group of exactly `block` symbols is the last (section 14.5).
+
+## 14. Canonical deflate
+
+The canonical deflate encoder writes exactly one raw deflate stream (RFC 1951) for each input, so its output is a
+function of its input alone. The stream has no zlib or gzip wrapper, and any inflater decodes it. Every choice that
+RFC 1951 leaves to an encoder is fixed here: matches, block boundaries, block types, Huffman code lengths, and the
+encoding of code lengths. Element version 2 and metadata version 3 compress their payloads with it (sections 6.3 and
+7.4). A change to it would change the bytes of compressed files, so it would take new versions of both.
+
+### 14.1 Constants
+
+| Name | Value | Meaning |
+|---|---|---|
+| `window` | 32,768 | The greatest distance of a match |
+| `good` | 8 | A pending match at least this long cuts the chain limit to a quarter |
+| `lazy` | 32 | A pending match at least this long is emitted without a search at the next position |
+| `nice` | 128 | A search stops at a match at least this long |
+| `chain` | 256 | The most candidates a search visits |
+| `block` | 16,384 | Symbols per block |
+
+Matches are 3 to 258 bytes long, and a match of 3 bytes at a distance over 4,096 counts as none (section 14.3). The
+hash has 15 bits.
+
+### 14.2 Hash chains
+
+The input is the bytes `d[0]` to `d[n - 1]`, with `n >= 0`. Positions are indexes into the input. For a position `i`
+with `i + 3 <= n`, the hash is:
+
+```
+h(i) = ((d[i] + 256 * d[i + 1] + 65536 * d[i + 2]) * 0x9E3779B1 mod 2^32) div 2^17
+```
+
+That is, the three bytes as a little-endian 24-bit integer, multiplied by `0x9E3779B1` in unsigned 32-bit
+arithmetic, keeping the top 15 bits.
+
+There are two tables. `head` has 2^15 entries, all empty at the start of each input. `prev` has an entry for each
+position. Inserting position `i`, when `i + 3 <= n`, sets `prev[i]` to `head[h(i)]`, and then `head[h(i)]` to `i`.
+Positions with `i + 3 > n` are never inserted. A chain starts at an entry of `head` and continues from each position
+`c` to `prev[c]`, so it visits earlier positions in turn, from the most recent. A search never follows the link of a
+position more than `window` before it (section 14.3), so an implementation need keep only the last `window` entries
+of `prev`.
+
+### 14.3 The longest match
+
+The longest match at a position `p` is defined when `p + 3 <= n`, and is found before `p` is inserted. It depends on
+`L`, the length of the pending match (section 14.4), or 0 if there is none:
+
+1. **Chain limit:** `chain div 4` if `L >= good`, and otherwise `chain`.
+2. **Limits:** the length limit is `min(258, n - p)`, and the stop length is `min(nice, the length limit)`.
+3. **Candidates:** `head[h(p)]`, and then down its chain. The search ends at an empty entry, at a candidate `c`
+   with `p - c > window`, or once it has visited as many candidates as the chain limit.
+4. **A candidate's length:** the number of leading bytes in which the input at `c` and at `p` agree, up to the length
+   limit. A candidate whose hash only collides has a length under 3.
+5. **The best candidate:** the first visited of those with the greatest length. The search ends early as soon as
+   that length reaches the stop length.
+6. **The result:** a match, of the best length and the distance `p - c`, if the best length is at least 3, and
+   otherwise none. A match of length 3 at a distance over 4,096 counts as none.
+
+### 14.4 Parsing
+
+The parse turns the input into a sequence of symbols: literals, of one byte each, and matches, each a length and a
+distance. It holds back each position's byte for one step, to see whether the next position has a longer match. Below,
+`held` means that `d[p - 1]` has not been emitted yet, and `M` is the match found at `p - 1`, or none.
+
+```
+p = 0; held = false
+while p < n:
+    m = none
+    if p + 3 <= n:
+        unless held and M is a match of length >= lazy:
+            m = the longest match at p, with L = M's length if held and M is a match, else 0
+        insert p
+    if held and M is a match and (m is none or m's length <= M's length):
+        emit M
+        insert each position q with p < q < p - 1 + M's length and q + 3 <= n
+        p = p - 1 + M's length; held = false
+    else:
+        if held: emit the literal d[p - 1]
+        held = true; M = m; p = p + 1
+if held: emit the literal d[n - 1]
+```
+
+### 14.5 Blocks
+
+The symbol sequence splits into groups of `block` symbols, and the last group holds the remaining 1 to `block`
+symbols. An empty input has one group, which is empty, and no other input has an empty group. A group's data is the
+input bytes that its symbols cover. Each group is written as one block of the type that section 14.8 chooses, except
+that stored data longer than 65,535 bytes is written as several stored blocks (section 14.9). BFINAL is 1 on the last
+block written for the last group, and 0 on every other block.
+
+In each group, a literal counts its byte as a literal/length symbol, and a match counts one length symbol (257 to 285)
+and one distance symbol (0 to 29), as RFC 1951 section 3.2.5 assigns them. A length of 258 is always symbol 285. The
+end-of-block symbol, 256, counts once.
+
+### 14.6 Code lengths
+
+The lengths for an alphabet with frequencies `f`, limited to `B` bits (15 for the literal/length and distance codes, 7
+for the code length code), are as follows. A symbol with `f > 0` occurs.
+
+1. **At most two symbols occur:** each that occurs gets length 1. If fewer than two occur, the lowest-numbered
+   symbols that do not occur also get length 1, until two symbols have it. Every other symbol gets length 0.
+2. **Otherwise, package-merge.** Let `s` be the number of symbols that occur.
+   1. Sort the symbols that occur by frequency, and then by symbol number, both ascending. Their frequencies are their
+      weights.
+   2. The list at level `B` is those symbols, in that order.
+   3. For each level `j` from `B - 1` down to 1: pair the items of the list at level `j + 1` in order (the first with
+      the second, the third with the fourth, and so on, dropping a last item without a partner) into packages, each
+      weighing the sum of its two items. The list at level `j` merges the sorted symbols with these packages in
+      ascending order of weight, with a symbol before a package of equal weight.
+   4. Select the first `2s - 2` items of the list at level 1. Then, for each level `j` from 1 to `B`: the length of
+      each symbol selected at level `j` grows by 1, and if `k` of the items selected at level `j` are packages, the
+      first `2k` items of the list at level `j + 1` are selected.
+
+Either way, the code is complete, and in the second case it is optimal among codes of at most `B` bits. The codes
+follow from the lengths, as RFC 1951 section 3.2.2 specifies.
+
+### 14.7 The dynamic block header
+
+HLIT, HDIST, and HCLEN are counts here. The header's fields for them, of 5, 5, and 4 bits, hold them less 257, 1, and
+4 (RFC 1951 section 3.2.7).
+
+1. **HLIT** is `max(257, one more than the highest literal/length symbol with a nonzero length)`. **HDIST** is
+   `max(1, one more than the highest distance symbol with a nonzero length)`.
+2. **The code length sequence** is the HLIT literal/length code lengths followed by the HDIST distance code lengths,
+   as one sequence, so a run can continue from one into the other, as RFC 1951 section 3.2.7 allows.
+3. **Run-length encoding.** Split the sequence into maximal runs of equal values, and encode each run on its own:
+   - **`r` zeros:** while `r >= 11`, an 18 repeating `min(r, 138)` zeros, taken from `r`. Then, if `r >= 3`, a 17
+     repeating `r` zeros. Then any remaining zeros, one by one.
+   - **`r` copies of `v > 0`:** `v` itself, after which `r - 1` remain. While at least 3 remain, a 16 repeating
+     `min(remaining, 6)`. Then any remaining copies, one by one.
+4. **The code length code:** the frequencies of the 19 symbols in that encoding, with lengths by section 14.6 for
+   `B` = 7.
+5. **HCLEN** counts the code length code's lengths, written in the order 16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12,
+   3, 13, 2, 14, 1, 15, without trailing zeros, and at least 4.
+
+### 14.8 The block type
+
+The cost of each type is the exact number of bits it takes to write the group, from its 3 header bits through its
+end-of-block code:
+
+- **Stored:** from the current bit position, for each stored block (section 14.9), 3 header bits, the bits up to the
+  next byte boundary, 32 bits for LEN and NLEN, and 8 bits for each byte.
+- **Fixed:** 3, plus each symbol's length in the fixed code and its extra bits, plus 7 for the end of the block.
+- **Dynamic:** `3 + 5 + 5 + 4 + 3 * HCLEN`, plus each run-length symbol's code length and its extra bits (2, 3, and 7
+  for 16, 17, and 18), plus each symbol's code length and extra bits, plus the end-of-block code's length.
+
+The smallest wins. Ties go to stored, then fixed, then dynamic.
+
+### 14.9 Writing
+
+Blocks are written as RFC 1951 specifies: bits are packed least significant first, and Huffman codes most significant
+bit first. The fixed code is that of RFC 1951 section 3.2.6, with all 288 literal/length symbols, of which 286 and 287
+never occur. Stored data is written in pieces of 65,535 bytes, the last piece holding the rest, and data of 0 bytes is
+one stored block. Each stored block has its header bits, zero bits up to the next byte boundary, LEN, NLEN (the one's
+complement of LEN), and its bytes. After the last block come zero bits up to the next byte boundary, and nothing
+follows.
+
+### 14.10 Notes
+
+The values of `good`, `lazy`, `nice`, and `chain` are zlib's for level 7, but the encoder is not zlib's, and zlib does
+not produce its output:
+
+- **The input is whole.** Matching works on positions in the input, and distances reach the full window. zlib slides
+  its window and stops 262 bytes short of it.
+- **The hash.** zlib shifts and combines the three bytes with exclusive or, which drops three bits of the first byte.
+  The multiplicative hash spreads all 24 bits.
+- **Code lengths.** Package-merge gives optimal lengths under the limit by a short rule. zlib builds a Huffman tree
+  with a heap and then shortens any code over the limit, and its ties follow its heap.
+- **Complete codes.** Every alphabet gets at least two codes, as in zlib, so every code is complete. RFC 1951 allows a
+  single distance code of one bit, but complete codes are the case that every inflater accepts.
+- **Runs of code lengths** continue from the literal/length lengths into the distance lengths. zlib encodes the two
+  separately.
+- **The block type** is chosen by exact costs, including the cost of stored blocks at the actual bit position.
+
+Package-merge is due to Larmore and Hirschberg (1990). The hash multiplier, `0x9E3779B1`, is the prime closest to
+2^32 divided by the golden ratio, the usual constant for Knuth's multiplicative hashing.
