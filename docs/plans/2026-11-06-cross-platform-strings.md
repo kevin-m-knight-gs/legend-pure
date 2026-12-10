@@ -11,7 +11,8 @@ were also made on 2026-11-20, and decision 1 for serialization: PELT files hold 
 keep the UTF-16 orders (O1), and path provider V1 allows only ASCII path segments. The byte-identity plan's Phase 0
 draft, `docs/reference/pelt-format.md`, states them. On 2026-11-23, section 6.5 gained Windows device names outside
 ASCII. On 2026-12-01, sections 3 and 6.4 noted that `StringEscape` also writes the strings in `toRepresentation`'s
-text since [#1410].
+text since [#1410]. On 2026-12-10, sections 1.6, 6.4, and 6.5 noted that path provider V1 has named its files with
+a `FilePathFormatter` and a copy of the hash of its own since [#1414].
 Related: [byte-identical PELT files](2026-10-15-pelt-byte-identity.md),
 [PELT consistency checks](2026-10-15-pelt-consistency-checks.md),
 [path provider and reference ID versions](2026-10-16-pelt-path-provider-and-reference-id-versions.md), and the
@@ -52,7 +53,8 @@ after those fixes merged, were checked at legend-pure `bfc29ad40` and legend-eng
 code and with small programs on Temurin JDK 25.0.5. Statements corrected on 2026-11-22 were checked at legend-pure
 `a67907c83`, legend-engine `cb5d33f4c65`, and legend-shared `f9b8089`, by reading the code. The legend-pure line
 references in sections 1.3 and 1.4 are to `598375053`. Statements updated on 2026-12-02, after [#1405] was merged,
-were checked at legend-pure `b17d33644`, by reading the change and scanning the sources.
+were checked at legend-pure `b17d33644`, by reading the change and scanning the sources. Statements updated on
+2026-12-10, after [#1414] was merged, were checked at legend-pure `83946c6a1`, by reading the code.
 
 ## Terms
 
@@ -227,7 +229,7 @@ character, so nothing reports it.
 | Other orders | Module metadata (`String.compareTo`, at the five sites that the byte-identity plan lists in its section 1.1), node properties by name (`SerializerV1.java:544`), and candidate paths in reference ID generation, by UTF-16 length and then code unit order (`ReferenceIdGenerator.java:412`). The last is a generation rule: it decides content, not only its encoding. |
 | Reference ID text | Keys are escaped by `StringEscape.escape` (`GraphPath.java:871`). It puts a backslash before `'` and `\`, writes `\b`, `\t`, `\n`, `\f`, and `\r` for those five control characters, and writes every other code unit outside U+0020 to U+007F as a backslash-u escape with four uppercase hex digits (`StringEscape.java:150` to `:156`). Keys are ASCII, with UTF-16 escapes, so IDs are ASCII whenever their property names are, as the metamodel's own are; a property declared with a quoted name can put other text in an ID (`pelt-format.md`, section 12, item 9). legend-pure's own code has done the work since [#1402]; a third-party library did before (6.4). |
 | Source information | Six integers per node, in the unit of whichever parser produced them. No unit is recorded. |
-| File names | Each path segment, extension included, is limited to 126 UTF-16 code units, to fit 255 bytes of UTF-16 (`FilePathTools.java:24`). The overflow hash runs over code points (`FilePathTools.java:205`). Linux file systems such as ext4 limit a name to 255 bytes, which 126 characters from U+0800 to U+FFFF exceed in UTF-8 (378 bytes). This cannot happen today, since legend-pure's grammar allows only ASCII element names. Section 6.5 has options for names outside ASCII. |
+| File names | Each path segment, extension included, is limited to 126 UTF-16 code units, to fit 255 bytes of UTF-16 (`FilePathProviderExtensionV1.java:39`, since [#1414]). The overflow hash runs over code points (`FilePathProviderExtensionV1.java:116`). Linux file systems such as ext4 limit a name to 255 bytes, which 126 characters from U+0800 to U+FFFF exceed in UTF-8 (378 bytes). This cannot happen today, since legend-pure's grammar allows only ASCII element names. Section 6.5 has options for names outside ASCII. |
 
 ### 1.7 Platform dependencies outside Unicode
 
@@ -477,9 +479,9 @@ text for every code unit, for a sample of supplementary characters, and for unpa
 gives the same results on 45 edge cases (verified). [#1402], the first step of section 8's item 9, replaced the
 library with legend-pure's own code, with no change in behavior, and with tests that pin the escape of every code
 unit and what `unescape` accepts. m4 no longer depends on commons-lang3. The byte-identity plan's section 5 does the
-same for the file-name hash, for the same reason. Since [#1410], `escape` also writes the strings in the text of
-`toRepresentation` and of `format`'s `%r`, in both engines, so that the text reads back as the same string, and a
-change to what it writes changes that text as well.
+same for the file-name hash, for the same reason, and [#1414] did it. Since [#1410], `escape` also writes the
+strings in the text of `toRepresentation` and of `format`'s `%r`, in both engines, so that the text reads back as
+the same string, and a change to what it writes changes that text as well.
 
 **Readers accept more than writers write.** `GraphPath.parse` reads a key with `StringEscape.unescape`, which also
 accepts the escapes that section 8's item 9 lists, except those with fewer than four hex digits, which it rejects.
@@ -564,8 +566,8 @@ reject octal escapes and dropped backslashes, since writers never write them.
     tables, or a weight of 3 for every byte outside ASCII.
   - Names stay readable. The locale and case issues remain.
   - A segment of 40 code units or fewer cannot exceed 120 bytes and needs no scan; a longer one takes one pass.
-  - `FilePathFormatter` (branch `serialization/file_name_hash`) can count UTF-8 bytes this way, with that shortcut,
-    so N2's length rule needs no new code. It does not normalize, so NFC stays the path provider's to apply.
+  - `FilePathFormatter` ([#1414]) can count UTF-8 bytes this way, with that shortcut, so N2's length rule needs no
+    new code. It does not normalize, so NFC stays the path provider's to apply.
 - **N3. Escape to ASCII, then apply V1's rule unchanged.** Replace each UTF-16 code unit outside the characters
   that existing names use (ASCII letters, digits, `_`, and `$`) with `-` and four lowercase hex digits, the unit
   that reference ID escapes use (6.4). The hash then runs over the escaped text.
@@ -843,3 +845,4 @@ In one table:
 [#1404]: https://github.com/finos/legend-pure/pull/1404
 [#1405]: https://github.com/finos/legend-pure/pull/1405
 [#1410]: https://github.com/finos/legend-pure/pull/1410
+[#1414]: https://github.com/finos/legend-pure/pull/1414

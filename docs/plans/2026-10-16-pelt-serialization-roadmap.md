@@ -97,7 +97,9 @@ longer gets the big integer encoding, which changes only files that hold such a 
 in that phase holds one. So is the fix for another, and with it most of byte identity's Phase 5, begun ahead of this
 order since it waited for nothing ([#1413]): the compressing extensions compress with the canonical encoder in place
 of the JDK's zlib, so the bytes of compressed files no longer depend on the environment that wrote them. The first
-release after 5.116.0 is the first that writes with the encoder, and freezes it.
+release after 5.116.0 is the first that writes with the encoder, and freezes it. So is one of byte identity's
+Phase 2 items, also ahead of this order ([#1414]): path provider V1 names its files with a copy of the file-name
+hash of its own, so file names no longer depend on the version of Eclipse Collections. No file name changed.
 
 1. **Now, in parallel:**
    - byte identity's Phase 0, the specification of the serializable form and the encoding, with the strings
@@ -139,3 +141,4 @@ release after 5.116.0 is the first that writes with the encoder, and freezes it.
 [#1405]: https://github.com/finos/legend-pure/pull/1405
 [#1408]: https://github.com/finos/legend-pure/pull/1408
 [#1413]: https://github.com/finos/legend-pure/pull/1413
+[#1414]: https://github.com/finos/legend-pure/pull/1414
