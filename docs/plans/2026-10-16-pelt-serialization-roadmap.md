@@ -1,6 +1,6 @@
 # PELT serialization plans: roadmap
 
-Status: 2026-10-16, last updated 2026-12-09.
+Status: 2026-10-16, last updated 2026-12-10.
 
 Three plans change PELT serialization. A fourth document sets out options for handling strings across platforms
 and languages: some of its decisions become rules in the byte-identity specification, and the rest reach beyond
@@ -28,8 +28,8 @@ how they depend on each other, the rules they share, and the order to do them in
   check of every module that refers to an element whose ECD changed, and two compilations of `core_relational`
   already differ ([measurements, section 7](2026-11-18-pelt-compression-measurements.md#7-other-findings)). ECDs
   are digests of the generator's serializable forms, so they do not depend on compression. Their file's details
-  are compressed as module metadata is: with today's deflater until byte identity's Phase 5 adopts the canonical
-  encoder, and with that encoder from then on. They also depend on the versions plan's Phase 2 (below).
+  are compressed as module metadata is, with the canonical encoder that byte identity's Phase 5 adopted
+  ([#1413]). They also depend on the versions plan's Phase 2 (below).
 - **The versions plan:** Phase 1, now done, depended on nothing. Phase 2 adds to byte identity's specification,
   so it waits for that specification to be merged. Phase 3 needs two new metadata versions, an uncompressed one
   and a compressed one, since byte identity keeps both kinds of metadata in use (its F2).
@@ -88,13 +88,16 @@ measurements recommended ([#1401]), which changes no file. So are three of the s
 legend-pure: the default-locale fixes ([#1403], and [#1404] for its decision 11), the default-charset fixes
 ([#1405]), and the first step for `StringEscape` ([#1402]), after which legend-pure's own code writes the reference
 ID escapes that byte identity's Phase 0 specifies. So is byte identity's decision gate, at the end of its Phase 4:
-Option 4 fell short on size in directories, a prototype of the canonical encoder wrote files smaller than today's
-at today's speed ([PELT compression measurements](2026-11-18-pelt-compression-measurements.md)), and on 2026-11-20
-the gate chose Option 1, the canonical encoder, with its level-7-like setting. None of the largest models was
-measured, and the gate was decided without them. The fix for one of the departures that byte identity's Phase 0
+Option 4 fell short on size in directories, a prototype of the canonical encoder wrote files smaller than zlib's
+at level 7, at the same speed ([PELT compression measurements](2026-11-18-pelt-compression-measurements.md)), and on
+2026-11-20 the gate chose Option 1, the canonical encoder, with its level-7-like setting. None of the largest models
+was measured, and the gate was decided without them. The fix for one of the departures that byte identity's Phase 0
 draft lists is done too ([#1408]): an Integer literal of more than 20 characters whose value fits in a `long` no
 longer gets the big integer encoding, which changes only files that hold such a literal. None of the files checked
-in that phase holds one.
+in that phase holds one. So is the fix for another, and with it most of byte identity's Phase 5, begun ahead of this
+order since it waited for nothing ([#1413]): the compressing extensions compress with the canonical encoder in place
+of the JDK's zlib, so the bytes of compressed files no longer depend on the environment that wrote them. The first
+release after 5.116.0 is the first that writes with the encoder, and freezes it.
 
 1. **Now, in parallel:**
    - byte identity's Phase 0, the specification of the serializable form and the encoding, with the strings
@@ -119,10 +122,9 @@ in that phase holds one.
    calls for, in a plan of their own; and the versions plan's Phase 2 once the specification is merged.
 3. **Then:** the consistency checks, with Phases 1 and 2 in one release, once byte identity's Phase 3, the
    compiler fixes that its Phase 2 calls for, and the versions plan's Phase 2 are done.
-   Meanwhile, byte identity's Phase 5, which adopts the canonical encoder. It began on 2026-12-09, ahead of this
-   order, since its encoder and the switch of the compressing extensions wait for nothing: both are on a branch,
-   and the specification now specifies the encoder. Its corpus files and its canonicality check still wait for
-   byte identity's Phase 3.
+   Meanwhile, the rest of byte identity's Phase 5, which adopted the canonical encoder: its corpus files and its
+   canonicality check, which wait for byte identity's Phase 3. Its encoder, which the specification now specifies,
+   and the switch of the compressing extensions to it were merged on 2026-12-10 ([#1413]).
 4. **When wanted:** byte identity's Phase 6, rules for compilers and a second implementation, with the non-Java
    work, once the strings document's decisions on coordinates (its decisions 3 to 5) are made; and the versions
    plan's Phase 3, with the first new version of either extension.
@@ -136,3 +138,4 @@ in that phase holds one.
 [#1404]: https://github.com/finos/legend-pure/pull/1404
 [#1405]: https://github.com/finos/legend-pure/pull/1405
 [#1408]: https://github.com/finos/legend-pure/pull/1408
+[#1413]: https://github.com/finos/legend-pure/pull/1413

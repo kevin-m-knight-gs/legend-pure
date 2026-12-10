@@ -6,7 +6,7 @@ Phase 0 writes, as [Phase 5](2026-10-15-pelt-byte-identity.md#phase-5-adopting-t
 encoder. Since the format specification cites no plan, the move drops the phases, Option 1, the gate, and the names
 of the settings, and keeps the level-7-like setting's values alone. It moved on 2026-12-09, as the format
 specification's section 14, when Phase 5 began; legend-pure's encoder, `CanonicalDeflater`, matches the prototype
-byte for byte.
+byte for byte. Element V2 and metadata V3 have compressed with it since 2026-12-10 ([#1413]).
 
 This is the encoder that
 [Option 1 of the byte-identity plan](2026-10-15-pelt-byte-identity.md#option-1-a-specified-canonical-deflate-encoder)
@@ -244,8 +244,8 @@ dynamic block, with BFINAL set: a group of exactly `block` symbols is the last.
 ## 6. Conformance and provenance
 
 An implementation conforms when it reproduces these vectors and the compiled files of the conformance corpus that
-Phase 3 builds, once they come from this encoder (Phase 5). The prototype's own tests also check, for many generated
-inputs, that every output inflates to its input.
+Phase 3 builds, which come from this encoder now that Phase 5 has switched to it. The prototype's own tests also
+check, for many generated inputs, that every output inflates to its input.
 
 The prototype was written from [RFC 1951] and this document, with no code from any library. Package-merge is due
 to Larmore and Hirschberg (1990). The hash multiplier 0x9E3779B1 is the prime closest to 2^32 divided by the
@@ -253,3 +253,4 @@ golden ratio, the usual constant for Knuth's multiplicative hashing. Algorithms 
 covered by copyright.
 
 [RFC 1951]: https://www.rfc-editor.org/rfc/rfc1951
+[#1413]: https://github.com/finos/legend-pure/pull/1413

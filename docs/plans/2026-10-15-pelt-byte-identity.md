@@ -6,9 +6,9 @@ first two reviews, on 2026-11-21, corrected it, and the first found bugs in the 
 third, on 2026-11-22, corrected it and added test vectors, and decision 14, on Float and Decimal names, was made
 the same day and revised on 2026-11-23. On 2026-11-24, it was reframed as a requirement of fidelity: each Float and
 Decimal in the compiled graph holds the value its name writes. Canonical Decimal names, by a rule chosen outside
-this plan, are the expected way to meet it (section 5). Phase 5 began on 2026-12-09, ahead of the roadmap's order:
-the encoder and the switch of the compressing extensions are on a branch, and the encoder's specification is in
-Phase 0's document.
+this plan, are the expected way to meet it (section 5). Phase 5 began on 2026-12-09, ahead of the roadmap's order,
+and its encoder and the switch of the compressing extensions to it were merged on 2026-12-10 ([#1413]). The
+encoder's specification is in Phase 0's document.
 
 ## Goal
 
@@ -23,11 +23,11 @@ sources and comparing its binaries with those from the Java compiler. So the rul
 PELT content must be specified as precisely as the encoding itself (see
 [F3](#f3-graph-to-content-rules-for-a-second-compiler)).
 
-The main violation is compression ([section 1.2](#12-compressed-bytes-break-the-invariant)). There are several
-ways to fix it, at different costs. A cheaper alternative, Option 5, keeps today's compression and delivers most
-of the benefits through a weaker invariant: files that are identical apart from their compression. It is the
-baseline for what byte identity costs, and it would have been the outcome had today's compression proved worth more
-than byte identity. This plan:
+The main violation was compression ([section 1.2](#12-compressed-bytes-broke-the-invariant)), until Phase 5
+replaced zlib with a canonical encoder ([#1413]). There were several ways to fix it, at different costs. A cheaper
+alternative, Option 5, would have kept zlib's compression and delivered most of the benefits through a weaker
+invariant: files that are identical apart from their compression. It is the baseline for what byte identity costs,
+and it would have been the outcome had zlib's compression proved worth more than byte identity. This plan:
 
 - lays out the goals,
 - defines a serializable form of each element, which serializers encode and which comparisons and digests can use
@@ -88,11 +88,11 @@ Nothing above the extensions knows about compression, and this plan keeps it tha
 | Numbers | Float and Decimal as digit strings from the instance name (`BaseV1.java:175`); Integer as a minimum-width long, or a digit string for BigInteger (`BaseV1.java:219`) | Deterministic. No binary floating-point formatting is involved. |
 | Element file names | Element path, with each segment truncated past 126 UTF-16 units, extension included, and given a base-32 hash suffix (`FilePathTools.java:162`) | Deterministic, but the hash uses Eclipse Collections' `SpreadFunctions.longSpreadOne` (`FilePathTools.java:205`), which a specification must reproduce exactly (see [section 5](#5-other-details-a-specification-has-to-pin-down)). |
 
-### 1.2 Compressed bytes break the invariant
+### 1.2 Compressed bytes broke the invariant
 
-The compressing extensions use `java.util.zip.Deflater` at level 7 in raw mode
-(`ConcreteElementSerializerV2.java:37` and `:50`, `ModuleMetadataSerializerV3.java:41` and `:125`). `Deflater`
-delegates to native zlib, so the output depends on:
+Until [#1413], the compressing extensions used `java.util.zip.Deflater` at level 7 in raw mode
+(`ConcreteElementSerializerV2.java:37` and `:50`, `ModuleMetadataSerializerV3.java:41` and `:125`, in the code
+before it, at `598375053`). `Deflater` delegates to native zlib, so the output depended on:
 
 - **the zlib version:** JDKs bundle different versions and update them in patch releases;
 - **the zlib build:** many Linux distributions build OpenJDK against the system zlib, and some substitute zlib-ng,
@@ -104,9 +104,15 @@ Brotli, LZ4, and xz specify only what a decoder must accept. They leave the enco
 boundaries, and Huffman codes, and libraries change those choices between releases. zlib does not promise
 identical output across versions, and zstd documents the same for its output.
 
-In one environment, meaning the same JDK and zlib build, the output *is* repeatable. That is all write-if-modified
-needs today: `FileSerializer` writes through `FileWriteTools.writeIfModified`, which leaves a file untouched when a
-later build produces the same bytes.
+In one environment, meaning the same JDK and zlib build, the output *was* repeatable. That was all write-if-modified
+needed: `FileSerializer` writes through `FileWriteTools.writeIfModified`, which leaves a file untouched when a later
+build produces the same bytes.
+
+Phase 5 fixed this with Option 1. Since [#1413], merged on 2026-12-10, both extensions compress with the canonical
+encoder, so a compressed file's bytes depend on its uncompressed payload alone. Files that earlier releases wrote
+hold zlib's streams, and they still read, since readers inflate any raw deflate stream. The options, the gate, and
+Phase 4's measurements came before that change, so where this plan compares them with today's compression or
+today's files, it means zlib's, at level 7.
 
 ### 1.3 What PELT-level compression buys today
 
@@ -728,7 +734,7 @@ measurement confirms. Option 1 is the likely one, but Option 4 is measured first
    it costs no measurable time ([decisions 1 and 12](#9-decisions-to-make)).
 5. **On adopting Option 1,** the compressing extensions switch encoders (Phase 5), and every Java-produced PELT
    becomes byte-identical across environments. Whether non-Java writers use the encoder from the start, or stock
-   deflate until they publish PELTs, is [decision 4](#9-decisions-to-make).
+   deflate until they publish PELTs, is [decision 4](#9-decisions-to-make). They switched on 2026-12-10 ([#1413]).
 6. **Option 3** is a separate format project, worth starting only if the measurements show that inflate is a large
    share of load time, or that a structural encoding captures most of deflate's gain.
 7. **Option 4 depended on the jar investigation.** Phase 4 found that load time came from the I/O path, not from
@@ -755,14 +761,15 @@ serializable forms. It comes in Phase 6.
 
 Exit: someone can write a decoder, an encoder, and the content digest from the document alone. Phase 6 tests that.
 
-**Status (2026-11-24):** drafted on 2026-11-20, on branch `serialization/pelt_format`, with the strings document's
+**Status (2026-12-10):** drafted on 2026-11-20, on branch `serialization/pelt_format`, with the strings document's
 decisions 1 (for serialization), 9, and 10, and decision 6. Its digest encoding, its text encoding, and its rule
 that Float and Decimal numerals compare as written are proposals, for decisions 10, 13, and 11. Two reviews, on
 2026-11-21, corrected it, and a third, on 2026-11-22, corrected it and added test vectors. On 2026-11-23, its note
 on Windows device names and the opening of its section 12, on when departures can be fixed, were revised, and on
 2026-11-24, its note on the numerals that Java's compiler writes was cut to what does not depend on Decimal's rule.
 On 2026-12-09, Phase 5 added the canonical deflate encoder as its section 14, and its section 6.3 now requires the
-encoder's stream. It stands on its own and cites no plan, since the plans may never be merged.
+encoder's stream. On 2026-12-10, after [#1413], its departure 11, compression with the JDK's zlib, was marked
+fixed. It stands on its own and cites no plan, since the plans may never be merged.
 
 - **Checked against the files.** A reader and writer written in Python from the draft alone decoded every element
   and module metadata file of the 5.112.1 platform and pure jars and of 142 legend-engine jars at 5.3.1-SNAPSHOT,
@@ -980,9 +987,10 @@ The gate chose Option 1, with the level-7-like setting, on 2026-11-20.
 - **`FileSerializer` keeps comparing bytes** before rewriting a file. The first build after the switch rewrites
   each compressed file once, so output becomes byte-identical without a clean build.
 
-**Status (2026-12-09):** begun ahead of the roadmap's order, on branch `serialization/canonical_deflate`, since the
-encoder and the switch wait for no earlier phase. The corpus's files, `write(dump) == file`, and the canonicality
-check wait for Phases 1 to 3.
+**Status (2026-12-10):** begun on 2026-12-09, ahead of the roadmap's order, since the encoder and the switch wait
+for no earlier phase, and both were merged on 2026-12-10 ([#1413]). The first release after 5.116.0 is the first
+that writes with the encoder, and from that release on, the encoder is frozen. The corpus's files,
+`write(dump) == file`, and the canonicality check wait for Phases 1 to 3.
 
 - **The encoder** is `CanonicalDeflater`, with the level-7-like setting alone and no settings to choose. It lives
   with the PELT serialization code, in `legend-pure-m3-core`'s `org.finos.legend.pure.m3.serialization.compiler`,
@@ -992,8 +1000,8 @@ check wait for Phases 1 to 3.
   on 3,000 fuzzed inputs and on every uncompressed file of the measurements' corpora: 3,450 from legend-pure and
   95,213 from legend-engine. Its tests carry the specification's test vectors and the prototype's fuzzing.
 - **The specification moved** into Phase 0's document as its section 14, with its test vectors in section 13.
-  Section 6.3 now requires the canonical stream, and section 12 lists the JDK's zlib as departure 11 until the
-  switch is merged.
+  Section 6.3 now requires the canonical stream, and section 12 lists the JDK's zlib as departure 11, which the
+  switch fixed.
 - **The inflater check** passed: 7-Zip 24.09, whose inflater is its own and not zlib's, extracted the
   specification's vectors, 2,000 generated inputs, and the 3,450 legend-pure files above, each wrapped in a zip
   entry with its CRC-32, and every one matched its input. A change to the encoder before its first release needs
@@ -1076,7 +1084,7 @@ critical path for the invariant.
    too. No other tolerance was needed: at the level-7-like setting, Option 1's files are smaller than Option 5's,
    and it costs no measurable time.
 3. **Marking canonical files with a new extension version:** not done. Decision 1 settled this in effect, since
-   Phase 5 switches the existing extensions' encoders. Canonicality can be checked by re-encoding, for files
+   Phase 5 switched the existing extensions' encoders. Canonicality can be checked by re-encoding, for files
    written from Phase 5's release on, and avoiding a new version keeps forward compatibility. The price is that the
    encoder is frozen, and any revision comes with a new version.
 4. **Non-Java writers under Option 1:** require the canonical encoder from the start, or allow stock deflate until
@@ -1141,8 +1149,8 @@ critical path for the invariant.
   scope.
 - **`.par` archives** hold the older binary format and are not PELT files.
   [ADR-007](../decisions/ADR-007-write-if-modified-for-generated-output.md) made them repeatable in one environment
-  by fixing their entry timestamps, but the JDK's zlib still compresses their entries, so
-  [section 1.2](#12-compressed-bytes-break-the-invariant) applies to them as well.
+  by fixing their entry timestamps, but the JDK's zlib still compresses their entries, so what
+  [section 1.2](#12-compressed-bytes-broke-the-invariant) says of zlib applies to them.
 - **Other uses of the serializable form.** Tests that compare compiled states could compare serializable forms
   instead, together with back references from other elements. For example, `RuntimeVerifier`'s stability check
   compares instance counts and the length of the serialized repository (`RuntimeVerifier.java:267`). Diffs of
@@ -1152,3 +1160,4 @@ critical path for the invariant.
 [#1401]: https://github.com/finos/legend-pure/pull/1401
 [#1402]: https://github.com/finos/legend-pure/pull/1402
 [#1408]: https://github.com/finos/legend-pure/pull/1408
+[#1413]: https://github.com/finos/legend-pure/pull/1413
