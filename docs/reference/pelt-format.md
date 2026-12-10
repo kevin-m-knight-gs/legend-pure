@@ -1,7 +1,8 @@
 # PELT format
 
-Status: draft, 2026-12-09. This document describes the PELT files that legend-pure writes and reads at `a67907c83`,
-except that it specifies how to compress them (section 14), which legend-pure does not do yet (section 12, item 11).
+Status: draft, 2026-12-10. This document describes the PELT files that legend-pure writes and reads at `a67907c83`,
+except that it specifies how to compress them (section 14), which legend-pure has done only since `63e43da17`
+(section 12, item 11).
 Three rules in it were decided on 2026-11-20: strings in files are well-formed UTF-8 (section 2.1), existing
 versions keep their UTF-16 orders (section 2.3), and path segments under path provider version 1 are ASCII
 (section 8.2). Three parts are proposals, not yet decided: the digest encoding (section 10), the text encoding
@@ -512,7 +513,8 @@ form: the same header with the version 1, followed by the inflated payload.
 The deflate stream must be the one that the canonical deflate encoder writes for the payload (section 14), so that
 the file's bytes depend on its form alone. Readers inflate whatever raw deflate stream a file holds, without checking
 that it is that one: files whose streams came from other encoders exist, since legend-pure's Java implementation
-compresses with the JDK's zlib at level 7, whose output depends on the zlib build (section 12, item 11).
+compressed with the JDK's zlib at level 7, whose output depends on the zlib build, until `63e43da17` (section 12,
+item 11).
 
 ### 6.4 Compile states
 
@@ -865,12 +867,13 @@ A back reference is an object with one key, its kind: `application`, `modelEleme
 
 ## 12. Departures of the Java implementation
 
-Each of these is a bug in legend-pure at `a67907c83`; item 3 has since been fixed, at `fcb71386c`. A fix that changes
-no file and adds no error can be made at once, unless the rule it follows is still a proposal, as section 5.1's rule
-for numerals is (item 8). A fix that changes files written today, as the fix for item 6 does where a file holds such
-a tie, comes after a scan of existing models shows which it affects, and so does one that adds an error, as the fixes
-for items 1, 4, 5, 7, and 9 do. The fix for item 11 changes every compressed file, but only in its deflate stream, so
-it changes no form and no uncompressed counterpart, every reader reads the new files, and it needs no scan.
+Each of these is a bug in legend-pure at `a67907c83`; items 3 and 11 have since been fixed, at `fcb71386c` and
+`63e43da17`. A fix that changes no file and adds no error can be made at once, unless the rule it follows is still a
+proposal, as section 5.1's rule for numerals is (item 8). A fix that changes files written today, as the fix for
+item 6 does where a file holds such a tie, comes after a scan of existing models shows which it affects, and so does
+one that adds an error, as the fixes for items 1, 4, 5, 7, and 9 do. The fix for item 11 changed every compressed
+file, but only in its deflate stream, so it changed no form and no uncompressed counterpart, every reader reads the
+new files, and it needed no scan.
 
 1. **Unpaired surrogates** are written as `?` (`0x3F`), without an error, since `String.getBytes` replaces them
    (`StringWriterV3.java:134`). Section 2.1 requires an error.
@@ -916,7 +919,8 @@ it changes no form and no uncompressed counterpart, every reader reads the new f
 11. **Compression.** Element version 2 and metadata version 3 compress with the JDK's `Deflater` at level 7
     (`ConcreteElementSerializerV2.java:50`, `ModuleMetadataSerializerV3.java:125`), not with the canonical deflate
     encoder (section 14). `Deflater` delegates to the zlib that the JDK was built with, and zlib's output differs
-    between versions and builds, so the bytes of these files depend on the environment that wrote them.
+    between versions and builds, so the bytes of these files depend on the environment that wrote them. Fixed at
+    `63e43da17`, after which both compress with the canonical deflate encoder.
 
 ## 13. Test vectors
 
