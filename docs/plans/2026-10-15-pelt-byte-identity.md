@@ -80,11 +80,11 @@ Nothing above the extensions knows about compression, and this plan keeps it tha
 |---|---|---|
 | Fixed-width integers | `AbstractSimpleBinaryWriter` (big-endian via `ByteBuffer`) | Deterministic. |
 | Variable-width integers | `getIntWidth` and similar helpers: always the minimum width | Deterministic. |
-| String bytes | UTF-8 via `String.getBytes` (`AbstractBinaryReaderWriter.java:56`, `StringWriterV3.java:134`) | Deterministic for valid Unicode. Java silently writes `?` for an unpaired surrogate, and a Rust `String` cannot hold one. |
-| String index order | `StringWriterV3.java:307`: sort by `String.length()`, then `String.compareTo` | Deterministic, but both are defined on UTF-16 code units. Sorting by UTF-8 bytes or code points, the natural order in Rust and C, differs for supplementary characters. Lengths differ too: in UTF-8 bytes for all non-ASCII text, and in code points for supplementary characters. |
+| String bytes | UTF-8 via `String.getBytes` (`AbstractBinaryReaderWriter.java:56`, `StringWriterV3.java:135`) | Deterministic for valid Unicode. Java silently wrote `?` for an unpaired surrogate, which a Rust `String` cannot hold, until writers began to reject one ([#1415]). |
+| String index order | `StringWriterV3.java:308`: sort by `String.length()`, then `String.compareTo` | Deterministic, but both are defined on UTF-16 code units. Sorting by UTF-8 bytes or code points, the natural order in Rust and C, differs for supplementary characters. Lengths differ too: in UTF-8 bytes for all non-ASCII text, and in code points for supplementary characters. |
 | String decomposition | `StringWriterV3.processStrings` splits source paths, import groups, dotted names, package paths, and bracketed strings | A deterministic function of each string, with ASCII delimiters. |
 | Module metadata ordering | Sorted by path, name, or ID with `String.compareTo` (`ModuleManifest.java:479`, `ModuleExternalReferenceMetadata.java:177`, `ElementBackReferenceMetadata.java:290`, `ModuleFunctionNameMetadata.java:175`, `ModuleSourceMetadata.java:380`) | Deterministic, with the same UTF-16 caveat. |
-| Node order in an element | Breadth-first from the element, properties sorted by name (`SerializerV1.java:544`), values in graph order | Deterministic for a given graph. Back-reference properties, the only ones whose order depends on processing order, are kept out of the element or written sorted (`SerializerV1.java:180` and `:249`). |
+| Node order in an element | Breadth-first from the element, properties sorted by name (`SerializerV1.java:574`), values in graph order | Deterministic for a given graph. Back-reference properties, the only ones whose order depends on processing order, are kept out of the element or written sorted (`SerializerV1.java:186` and `:255`). |
 | Numbers | Float and Decimal as digit strings from the instance name (`BaseV1.java:175`); Integer as a minimum-width long, or a digit string for BigInteger (`BaseV1.java:219`) | Deterministic. No binary floating-point formatting is involved. |
 | Element file names | Element path, with each segment truncated past 126 UTF-16 units, extension included, and given a base-32 hash suffix (`FilePathProviderExtensionV1.java:39`) | Deterministic. The hash uses path provider V1's own copy of Eclipse Collections' `SpreadFunctions.longSpreadOne` (`FilePathProviderExtensionV1.java:127`), since [#1414], so it cannot change with Eclipse Collections; a specification must reproduce it exactly (see [section 5](#5-other-details-a-specification-has-to-pin-down)). |
 
@@ -154,7 +154,7 @@ digesting, and projecting it are uses of the same form, not other forms. Most of
 
 The write side is the gap. `SerializerV1` computes the same form from the graph, but only on its way to bytes: it
 keeps a list of instances and their internal IDs, and reads each value from the graph as it writes it
-(`SerializerV1.java:63` and `:241`). Phase 2 separates the two. A *generator*, which belongs to no version,
+(`SerializerV1.java:65` and `:247`). Phase 2 separates the two. A *generator*, which belongs to no version,
 computes an element's serializable form from the compiled graph and a reference ID provider, by F3's rules. Each
 element extension then encodes a serializable form and decodes one, as the module metadata extensions already do.
 Serializing is generating and encoding, and deserializing is decoding:
@@ -198,7 +198,7 @@ Versions of the form itself would need parallel classes and converters between t
 versions already do.
 
 **Back references from other elements, alongside the form.** Back references among an element's own instances are
-part of its serializable form, since its file holds them (sorted by internal ID, `SerializerV1.java:249`). Back
+part of its serializable form, since its file holds them (sorted by internal ID, `SerializerV1.java:255`). Back
 references from other elements are not: the back-reference files that the referring elements' modules write hold
 them, and they are never serialized with the element. Comparisons can pair a serializable form with them:
 
@@ -335,10 +335,10 @@ Apart from back-reference properties, the compiled graph must be a function of t
 
 **Generation rules,** from graph to serializable form:
 
-- **Element membership.** `SerializerV1.isExternal` (`SerializerV1.java:565`) treats an instance as part of an
+- **Element membership.** `SerializerV1.isExternal` (`SerializerV1.java:595`) treats an instance as part of an
   element when the element's source information subsumes the instance's. An instance without source information
-  is part of the element unless it is a package (`SerializerV1.java:573`), and a reference usage is part of it
-  when its owner is (`SerializerV1.java:177`).
+  is part of the element unless it is a package (`SerializerV1.java:603`), and a reference usage is part of it
+  when its owner is (`SerializerV1.java:183`).
 - **Ordering.** Breadth-first node order, property order, and the sort order of internally held back-reference
   values.
 - **Back-reference properties.** Which properties are back-references
@@ -596,9 +596,10 @@ it the three benefits above. Whether they are worth more than today's compressio
   Non-Java implementations must convert or compare accordingly. Decided on 2026-11-20 for every existing version
   (the strings document's decision 9).
 - **Unpaired surrogates.** Writers reject them with an error naming the element and property (decision 6, made on
-  2026-11-20). Java's current behavior writes `?` and loses the value. First, scan existing models to confirm none
-  occur. The scan has to look at sources or compiled graphs, since existing binaries already hold `?` in their
-  place.
+  2026-11-20), since [#1415]. Until then, Java wrote `?` and lost the value. The scan before the fix looked at
+  sources, since existing binaries already hold `?` in their place: no tracked file in legend-pure, legend-engine,
+  legend-sdlc, or legend-shared escapes an unpaired surrogate, apart from Java unit tests of string tools. The
+  platform module serializes with the check in place.
 - **Values in the serializable form.** It keeps everything that an encoding keeps (F0):
   - **Float and Decimal.** V1 writes a sign and digit strings taken from the instance name (`BaseV1.java:175`),
     but `Value` holds a `BigDecimal` (`Value.java:318` and `:338`), which loses the sign of a negative zero and
@@ -769,7 +770,8 @@ on Windows device names and the opening of its section 12, on when departures ca
 2026-11-24, its note on the numerals that Java's compiler writes was cut to what does not depend on Decimal's rule.
 On 2026-12-09, Phase 5 added the canonical deflate encoder as its section 14, and its section 6.3 now requires the
 encoder's stream. On 2026-12-10, after [#1413], its departure 11, compression with the JDK's zlib, was marked
-fixed. It stands on its own and cites no plan, since the plans may never be merged.
+fixed, and after [#1415], its departure 1, unpaired surrogates written as `?`. It stands on its own and cites no
+plan, since the plans may never be merged.
 
 - **Checked against the files.** A reader and writer written in Python from the draft alone decoded every element
   and module metadata file of the 5.112.1 platform and pure jars and of 142 legend-engine jars at 5.3.1-SNAPSHOT,
@@ -787,7 +789,8 @@ fixed. It stands on its own and cites no plan, since the plans may never be merg
   example, the string index writer fails on strings such as `x[']`. The fixes that change no file and add no error
   can come at once, one per bug, except the one for Float and Decimal values (item 8), which follows decision 11
   (Phase 1); the others, which change files or add errors, wait for a scan of existing models. [#1408] fixed
-  item 3, the big integer encoding of Integer literals whose values fit in a `long` (section 5).
+  item 3, the big integer encoding of Integer literals whose values fit in a `long` (section 5), and [#1415] fixed
+  item 1 after its scan: writers reject unpaired surrogates instead of writing `?`.
 - **The reference ID parser.** `GraphPath.parse`, which reads reference IDs (`ReferenceIdResolverV1.java:55`),
   accepts more than the syntax (the draft's section 9.3). Some of that is by design and can stay: whitespace and
   `.p[name='k']`, which its tests pin (`TestGraphPath.java:818` to `:868`), `::` for the root package
@@ -879,7 +882,8 @@ Exit: two builds can be compared by serializable form in any environment, whatev
 - **Reject unpaired surrogates, path segments outside ASCII, case-only path collisions, and Windows device names,**
   each after its scan of existing models, the last two if decision 7 takes the recommended error (see
   [section 5](#5-other-details-a-specification-has-to-pin-down)). Device names are rejected in module names as
-  well as in element paths.
+  well as in element paths. Unpaired surrogates have been rejected since 2026-12-10, ahead of the rest of this
+  phase ([#1415]).
 - **Make Decimals meet decision 14,** most likely with canonical names from a rule in the factory, beside Float's,
   once the rule is chosen (see [section 5](#5-other-details-a-specification-has-to-pin-down)). A rule that renames
   Decimals comes after a scan of the files it changes, and before Phase 3's corpus records Decimal names.
@@ -1070,6 +1074,8 @@ critical path for the invariant.
   is tested to give today's names (see [section 5](#5-other-details-a-specification-has-to-pin-down)).
   `FilePathTools` keeps its methods and their behavior, through a `FilePathFormatter` with its own settings, except
   that a name that must be cut to nothing and starts with an unpaired low surrogate no longer throws ([#1414]).
+- **Rejecting unpaired surrogates** ([#1415]) changes no file. A model without one is written as before, and one
+  with one fails to serialize instead of losing the value. The scan found no such model (section 5).
 - **If a Phase 2 fix changes an uncompressed format,** it gets a new version through the existing extension
   mechanism, and readers keep the old version.
 - **Builds** place no new requirement on dependencies, under any option.
@@ -1094,7 +1100,8 @@ critical path for the invariant.
    Option 5. Once Phase 5 restores byte identity, raw files work with generic tools, and until then, comparisons by
    serializable form (Phase 1) serve instead.
 6. **Unpaired surrogates:** decided on 2026-11-20: writers reject them, as the strings document's decision 1
-   requires of serialization. Encoding them, for example as WTF-8, would have been a format change.
+   requires of serialization. Encoding them, for example as WTF-8, would have been a format change. legend-pure's
+   writers have rejected them since [#1415].
 7. **Case-only path collisions and Windows device names:** a build-time error (recommended), or file-name escaping
    in a new path provider version. The error for case-only collisions would break one legend-engine module until it
    renames two test enumerations (section 5).
@@ -1163,3 +1170,4 @@ critical path for the invariant.
 [#1408]: https://github.com/finos/legend-pure/pull/1408
 [#1413]: https://github.com/finos/legend-pure/pull/1413
 [#1414]: https://github.com/finos/legend-pure/pull/1414
+[#1415]: https://github.com/finos/legend-pure/pull/1415

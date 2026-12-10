@@ -99,7 +99,9 @@ order since it waited for nothing ([#1413]): the compressing extensions compress
 of the JDK's zlib, so the bytes of compressed files no longer depend on the environment that wrote them. The first
 release after 5.116.0 is the first that writes with the encoder, and freezes it. So is one of byte identity's
 Phase 2 items, also ahead of this order ([#1414]): path provider V1 names its files with a copy of the file-name
-hash of its own, so file names no longer depend on the version of Eclipse Collections. No file name changed.
+hash of its own, so file names no longer depend on the version of Eclipse Collections. No file name changed. So is
+the fix for departure 1, which adds an error, after its scan found no model that it breaks ([#1415]): PELT writers
+reject unpaired surrogates, which they used to write as `?`.
 
 1. **Now, in parallel:**
    - byte identity's Phase 0, the specification of the serializable form and the encoding, with the strings
@@ -142,3 +144,4 @@ hash of its own, so file names no longer depend on the version of Eclipse Collec
 [#1408]: https://github.com/finos/legend-pure/pull/1408
 [#1413]: https://github.com/finos/legend-pure/pull/1413
 [#1414]: https://github.com/finos/legend-pure/pull/1414
+[#1415]: https://github.com/finos/legend-pure/pull/1415
