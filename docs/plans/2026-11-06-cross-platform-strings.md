@@ -12,7 +12,8 @@ keep the UTF-16 orders (O1), and path provider V1 allows only ASCII path segment
 draft, `docs/reference/pelt-format.md`, states them. On 2026-11-23, section 6.5 gained Windows device names outside
 ASCII. On 2026-12-01, sections 3 and 6.4 noted that `StringEscape` also writes the strings in `toRepresentation`'s
 text since [#1410]. On 2026-12-10, sections 1.6, 6.4, and 6.5 noted that path provider V1 has named its files with
-a `FilePathFormatter` and a copy of the hash of its own since [#1414].
+a `FilePathFormatter` and a copy of the hash of its own since [#1414], and sections 1.6, 3, 6.2, 9, and 11 noted
+that PELT writers have rejected unpaired surrogates since [#1415].
 Related: [byte-identical PELT files](2026-10-15-pelt-byte-identity.md),
 [PELT consistency checks](2026-10-15-pelt-consistency-checks.md),
 [path provider and reference ID versions](2026-10-16-pelt-path-provider-and-reference-id-versions.md), and the
@@ -54,7 +55,9 @@ code and with small programs on Temurin JDK 25.0.5. Statements corrected on 2026
 `a67907c83`, legend-engine `cb5d33f4c65`, and legend-shared `f9b8089`, by reading the code. The legend-pure line
 references in sections 1.3 and 1.4 are to `598375053`. Statements updated on 2026-12-02, after [#1405] was merged,
 were checked at legend-pure `b17d33644`, by reading the change and scanning the sources. Statements updated on
-2026-12-10, after [#1414] was merged, were checked at legend-pure `83946c6a1`, by reading the code.
+2026-12-10, after [#1414] was merged, were checked at legend-pure `83946c6a1`, by reading the code, and those
+updated after [#1415] was merged, with the line references outside sections 1.3 and 1.4 that it moved, at
+`7566aec6b`.
 
 ## Terms
 
@@ -223,10 +226,10 @@ character, so nothing reports it.
 
 | Aspect | Today |
 |---|---|
-| String bytes | UTF-8 (`StringWriterV3.java:134`, `AbstractBinaryReaderWriter.java:56`). An unpaired surrogate is written as `?` (0x3F) without an error (verified). Readers decode leniently: malformed UTF-8 becomes U+FFFD. |
+| String bytes | UTF-8 (`StringWriterV3.java:135`, `AbstractBinaryReaderWriter.java:56`). An unpaired surrogate was written as `?` (0x3F) without an error (verified) until [#1415]. Since then, element version 1 rejects a String value or instance name that holds one, saying where it is, and every string index version rejects any string that holds one. Readers decode leniently: malformed UTF-8 becomes U+FFFD. |
 | Length prefixes | UTF-8 byte counts, in the string index and in m4's `writeString`. |
-| String index order | UTF-16 length, then UTF-16 code unit order (`StringWriterV3.java:307`). |
-| Other orders | Module metadata (`String.compareTo`, at the five sites that the byte-identity plan lists in its section 1.1), node properties by name (`SerializerV1.java:544`), and candidate paths in reference ID generation, by UTF-16 length and then code unit order (`ReferenceIdGenerator.java:412`). The last is a generation rule: it decides content, not only its encoding. |
+| String index order | UTF-16 length, then UTF-16 code unit order (`StringWriterV3.java:308`). |
+| Other orders | Module metadata (`String.compareTo`, at the five sites that the byte-identity plan lists in its section 1.1), node properties by name (`SerializerV1.java:574`), and candidate paths in reference ID generation, by UTF-16 length and then code unit order (`ReferenceIdGenerator.java:412`). The last is a generation rule: it decides content, not only its encoding. |
 | Reference ID text | Keys are escaped by `StringEscape.escape` (`GraphPath.java:871`). It puts a backslash before `'` and `\`, writes `\b`, `\t`, `\n`, `\f`, and `\r` for those five control characters, and writes every other code unit outside U+0020 to U+007F as a backslash-u escape with four uppercase hex digits (`StringEscape.java:150` to `:156`). Keys are ASCII, with UTF-16 escapes, so IDs are ASCII whenever their property names are, as the metamodel's own are; a property declared with a quoted name can put other text in an ID (`pelt-format.md`, section 12, item 9). legend-pure's own code has done the work since [#1402]; a third-party library did before (6.4). |
 | Source information | Six integers per node, in the unit of whichever parser produced them. No unit is recorded. |
 | File names | Each path segment, extension included, is limited to 126 UTF-16 code units, to fit 255 bytes of UTF-16 (`FilePathProviderExtensionV1.java:39`, since [#1414]). The overflow hash runs over code points (`FilePathProviderExtensionV1.java:116`). Linux file systems such as ext4 limit a name to 255 bytes, which 126 characters from U+0800 to U+FFFF exceed in UTF-8 (378 bytes). This cannot happen today, since legend-pure's grammar allows only ASCII element names. Section 6.5 has options for names outside ASCII. |
@@ -275,7 +278,7 @@ character, so nothing reports it.
   - legend-sdlc derives Maven artifact IDs from enum names the same way (`MavenProjectStructure.java:387`,
     `MultiModuleMavenProjectStructure.java:519`).
   - So did build-time generators (`M3ToJavaGenerator.java:1070`, `:2367`, and `:2753`, and
-    `M3LazyCoreInstanceGenerator.java:878` through the default-locale overloads in `TextTools.java:335`). With a
+    `M3LazyCoreInstanceGenerator.java:878` through the default-locale overloads in `TextTools.java:386`). With a
     `tr-TR` default locale, their output referred to Java names that do not exist, such as
     `STR\u0130NG_TO_COREINSTANCE_FN`, so it did not compile (verified).
   - Fixing these found more: the relational grammar rejected column and join types such as `integer`, `bigint`,
@@ -323,9 +326,9 @@ decision 7): unpacked on Windows, legend-engine's `core_analytics_quality` loses
 
 ## 3. The string value
 
-- **V1. Sequences of UTF-16 code units** (today). Unpaired surrogates exist in memory, but PELT turns them into
-  `?`, and UTF-8 text such as JSON, Rust strings, and most databases cannot hold them. A second implementation
-  would need an encoding such as WTF-8 only to represent them.
+- **V1. Sequences of UTF-16 code units** (today). Unpaired surrogates exist in memory, but PELT rejects them (it
+  turned them into `?` until [#1415]), and UTF-8 text such as JSON, Rust strings, and most databases cannot hold
+  them. A second implementation would need an encoding such as WTF-8 only to represent them.
 - **V2. Sequences of Unicode scalar values,** that is, well-formed text. This is what UTF-8, Rust, protobuf, and
   I-JSON (RFC 7493) require. Java keeps using `String`, and the rule is enforced where strings are created or
   enter.
@@ -343,10 +346,11 @@ it the question of how to store one. Enforcement points:
   character under code point indexes (section 5); legend-engine's `char`, which should reject surrogates and values
   above U+10FFFF; and decoding functions such as `decodeBase64`, which should decode strictly.
 - **Data from outside** (stores, JSON, and files): reject it, or replace with U+FFFD and say so (decision 2).
-- **PELT writers:** reject, as the byte-identity plan's decision 6 requires, decided on 2026-11-20. Under V2 this
-  is a backstop.
+- **PELT writers:** reject, as the byte-identity plan's decision 6 requires, decided on 2026-11-20, and as they
+  have since [#1415]. Under V2 this is a backstop.
 
-The byte-identity plan's Phase 2 scans existing models for unpaired surrogates before writers reject them.
+The byte-identity plan's Phase 2 scanned for unpaired surrogates before writers rejected them: no tracked file in
+legend-pure, legend-engine, legend-sdlc, or legend-shared escapes one, apart from Java unit tests of string tools.
 The same scan informs the rule for literals.
 
 ## 4. Source coordinates
@@ -445,8 +449,9 @@ bytes.
 ### 6.2 Well-formed UTF-8
 
 Files hold well-formed UTF-8, and writers reject unpaired surrogates (section 3). Decided on 2026-11-20, as
-decision 1's part for serialization. Loaders may keep decoding leniently, for speed. The conformance tools and the
-corpus tests decode strictly, so a malformed file fails where it is checked.
+decision 1's part for serialization, and carried out in legend-pure by [#1415]. Loaders may keep decoding
+leniently, for speed. The conformance tools and the corpus tests decode strictly, so a malformed file fails where it
+is checked.
 
 ### 6.3 Orders
 
@@ -713,9 +718,9 @@ For the recommended combination. Items marked *now* are the hazards of section 8
   (`CompiledSupport.java:1661` to `:1702`, and the interpreted natives), through a shared helper for code point
   offsets; PCT tests with supplementary characters; documentation that defines a character; and `split` and `trim`
   as decided.
-- **Serialization:** writers reject unpaired surrogates; non-ASCII path segments are a build-time error, and so are
-  case-only collisions and Windows device names, in element paths and module names, if the byte-identity plan's
-  decision 7 takes the recommended error, each after its scan.
+- **Serialization:** writers reject unpaired surrogates, as they have since [#1415]; non-ASCII path segments are a
+  build-time error, and so are case-only collisions and Windows device names, in element paths and module names,
+  if the byte-identity plan's decision 7 takes the recommended error, each after its scan.
 - **Specification:** `pelt-format.md` (the byte-identity plan's Phase 0) states UTF-8 byte lengths, the O1 orders
   with test vectors, the reference ID escapes, and the file-name rules. The rules for compilers (its Phase 6) state
   the coordinate rules of section 4.
@@ -795,9 +800,10 @@ In one table:
 
 1. **Now, independently:** the fixes in section 8, one per bug, of which item 2 and the first step of item 9 are
    done ([#1403], [#1404], and [#1402]), and item 1 is done in legend-pure ([#1405]) except for its build rule; the
-   scans (escapes in literals, unpaired surrogates, non-ASCII path segments, case-only collisions, and device
-   names); and PCT tests that record each store's current results for supplementary characters, with exclusions
-   where needed, so that the differences are visible before L2 changes them.
+   scans (escapes in literals, non-ASCII path segments, case-only collisions, and device names; the one for
+   unpaired surrogates is done, and [#1415] followed it); and PCT tests that record each store's current results
+   for supplementary characters, with exclusions where needed, so that the differences are visible before L2
+   changes them.
 2. **With the byte-identity plan's Phases 0 and 3:** the string rules of this document's 6.1 to 6.5 in
    `pelt-format.md` (its sections 2, 8, and 9), and the corpus cases. Phase 0's draft of 2026-11-20 states the
    rules; the corpus cases remain.
@@ -846,3 +852,4 @@ In one table:
 [#1405]: https://github.com/finos/legend-pure/pull/1405
 [#1410]: https://github.com/finos/legend-pure/pull/1410
 [#1414]: https://github.com/finos/legend-pure/pull/1414
+[#1415]: https://github.com/finos/legend-pure/pull/1415
