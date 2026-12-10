@@ -1,6 +1,6 @@
 # Plan: more than one path provider or reference ID version
 
-Status: proposal, 2026-10-16, revised 2026-11-23. This plan merges two earlier ones, on path provider versions
+Status: proposal, 2026-10-16, revised 2026-12-10. This plan merges two earlier ones, on path provider versions
 (2026-10-15) and on reference ID versions (2026-10-16), which shared their mechanism. Phase 1 is done: its four
 fixes are merged ([#1371], [#1372], [#1373], and [#1398]). Phase 2 adds to the PELT specification, now a reviewed
 draft, so it can be done once that draft is merged. Phase 3 waits until a second version of either extension is
@@ -138,9 +138,10 @@ IDs.
 ### Finding a module's files
 
 One rule is never versioned: where a module's manifest lives. It stays `org/finos/legend/pure/module/<module>.pmf`,
-as path provider V1 computes it today (`FilePathProviderExtensionV1.java:50`), for every future version. That
+as path provider V1 computes it today (`FilePathProviderExtensionV1.java:56`), for every future version. That
 includes V1's file-name hash, for a module name too long to fit. The hash is safe to freeze: the byte-identity plan
-specifies it, and copies it into `FilePathTools` so that it cannot change with Eclipse Collections.
+specifies it, and since [#1414], path provider V1 has a copy of its own, so that it cannot change with Eclipse
+Collections.
 
 Everything else about a module's layout follows the path provider version recorded at the place that rule leads
 to. File formats usually start this way, from something at a known place that never changes, such as a PELT
@@ -665,3 +666,4 @@ Exit: a new version of either extension can ship.
 [#1372]: https://github.com/finos/legend-pure/pull/1372
 [#1373]: https://github.com/finos/legend-pure/pull/1373
 [#1398]: https://github.com/finos/legend-pure/pull/1398
+[#1414]: https://github.com/finos/legend-pure/pull/1414
