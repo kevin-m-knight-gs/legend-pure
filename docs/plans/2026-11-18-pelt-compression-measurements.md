@@ -5,6 +5,8 @@ canonical encoder was measured on 2026-11-20 ([section 10](#10-the-canonical-enc
 its level-7-like setting, the same day. The buffering recommended
 here was merged on 2026-11-19 ([#1401]), and [section 9](#9-the-buffering-fix) measures its effect. Elsewhere,
 "today's readers" are those of legend-pure 5.112.1, from before that change. It leaves today's files unchanged.
+"Today's files" are those that zlib compressed, at level 7, until legend-pure switched to the canonical encoder on
+2026-12-10 ([#1413]).
 Section 4's comparison of stored entries, and its note on legend-engine's jars, were corrected on 2026-11-23.
 
 These are the measurements for
@@ -394,8 +396,9 @@ class-loader streams. It was measured before it merged, against master, under th
 put first on the class path, and the builds alternated.
 
 **Output.** Unchanged. Serializing platform with the fix gives files byte-identical to all 2,638 released ones,
-with today's versions, and to their uncompressed counterparts, with Option 4's. The PR's tests check that each V2
-and V3 payload equals a one-pass deflate of its V1 or V2 payload.
+with today's versions, and to their uncompressed counterparts, with Option 4's. The PR's tests checked that each V2
+and V3 payload equals a one-pass deflate of its V1 or V2 payload, until [#1413] made them check the canonical
+encoder's output instead.
 
 **End to end.** `loadAll`, then the realization of every element, as in [section 4](#end-to-end), and given the
 same way: the total, then the times of `loadAll` and of the realization, each a median over the runs, in seconds.
@@ -577,3 +580,4 @@ Decided on 2026-11-20: Option 1, with the level-7-like setting.
   - end-to-end load times, for which read and decode stand in.
 
 [#1401]: https://github.com/finos/legend-pure/pull/1401
+[#1413]: https://github.com/finos/legend-pure/pull/1413

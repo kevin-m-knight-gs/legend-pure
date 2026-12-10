@@ -1,6 +1,6 @@
 # Plan: PELT consistency checks
 
-Status: proposal, 2026-10-15, revised 2026-11-23.
+Status: proposal, 2026-10-15, revised 2026-12-10.
 Prerequisites: [byte-identical PELT files](2026-10-15-pelt-byte-identity.md), through its Phase 3, whose
 conformance corpus this plan's Phase 1 adds to, and the compiler fixes that the byte-identity plan's Phase 2 calls
 for, which belong to a separate plan; and
@@ -262,10 +262,9 @@ one file rather than adding two kinds.
 **Layout.** The file follows the conventions of the other module files: a signature, a version, string indexes,
 and big-endian integers. It starts with the summary, uncompressed, so the fast path reads only the start of the
 file, whether from a directory or from a jar, where reading the start of an entry inflates little more than that
-start. The details follow, compressed as module metadata is: with module metadata's current deflater until the
-byte-identity plan's [Phase 5](2026-10-15-pelt-byte-identity.md#phase-5-adopting-the-canonical-encoder) adopts the
-canonical encoder, and with that encoder from then on. Phase 5's first build rewrites each compressed file once, this
-one included. As the byte-identity plan's
+start. The details follow, compressed as module metadata is, with the canonical encoder that the byte-identity
+plan's [Phase 5](2026-10-15-pelt-byte-identity.md#phase-5-adopting-the-canonical-encoder) adopted on 2026-12-10
+([#1413]). As the byte-identity plan's
 [F2](2026-10-15-pelt-byte-identity.md#f2-an-uncompressed-counterpart-for-every-compressed-file) requires of every
 compressed file, the extension states the file's uncompressed counterpart and its envelope rule. Like module
 metadata, with its versions 2 and 3, the format has two versions from the start: version 1, with the details
@@ -501,3 +500,5 @@ digest-version scenario.
    extension's own payload, which is simpler but changes every ECD whenever the element format changes.
 9. **A dependency whose consistency format is newer than the loader:** fail (recommended), or keep the summary's
    layout fixed across format versions, so that earlier loaders can still read every module's MCDs.
+
+[#1413]: https://github.com/finos/legend-pure/pull/1413
