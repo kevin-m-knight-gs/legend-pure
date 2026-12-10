@@ -86,7 +86,7 @@ Nothing above the extensions knows about compression, and this plan keeps it tha
 | Module metadata ordering | Sorted by path, name, or ID with `String.compareTo` (`ModuleManifest.java:479`, `ModuleExternalReferenceMetadata.java:177`, `ElementBackReferenceMetadata.java:290`, `ModuleFunctionNameMetadata.java:175`, `ModuleSourceMetadata.java:380`) | Deterministic, with the same UTF-16 caveat. |
 | Node order in an element | Breadth-first from the element, properties sorted by name (`SerializerV1.java:544`), values in graph order | Deterministic for a given graph. Back-reference properties, the only ones whose order depends on processing order, are kept out of the element or written sorted (`SerializerV1.java:180` and `:249`). |
 | Numbers | Float and Decimal as digit strings from the instance name (`BaseV1.java:175`); Integer as a minimum-width long, or a digit string for BigInteger (`BaseV1.java:219`) | Deterministic. No binary floating-point formatting is involved. |
-| Element file names | Element path, with each segment truncated past 126 UTF-16 units, extension included, and given a base-32 hash suffix (`FilePathTools.java:162`) | Deterministic, but the hash uses Eclipse Collections' `SpreadFunctions.longSpreadOne` (`FilePathTools.java:205`), which a specification must reproduce exactly (see [section 5](#5-other-details-a-specification-has-to-pin-down)). |
+| Element file names | Element path, with each segment truncated past 126 UTF-16 units, extension included, and given a base-32 hash suffix (`FilePathProviderExtensionV1.java:39`) | Deterministic. The hash uses path provider V1's own copy of Eclipse Collections' `SpreadFunctions.longSpreadOne` (`FilePathProviderExtensionV1.java:127`), since [#1414], so it cannot change with Eclipse Collections; a specification must reproduce it exactly (see [section 5](#5-other-details-a-specification-has-to-pin-down)). |
 
 ### 1.2 Compressed bytes broke the invariant
 
@@ -647,11 +647,11 @@ it the three benefits above. Whether they are worth more than today's compressio
   vectors, and credit Eclipse Collections (EPL-1.0 and EDL-1.0) as its source; base-32 digits `0-9a-v`
   (`Long.toUnsignedString(x, 32)`); left-padded with `0` to 13 characters.
 - **Keeping the file-name hash.** `SpreadFunctions` does not document its output as stable, so two writers with
-  different Eclipse Collections versions could name the same file differently. A copy of `longSpreadOne` in path
-  provider V1's code, with tests that pin its output, removes that risk; only the credit remains. Path provider V1
-  names its files with a `FilePathFormatter` of its own, giving it that hash and stating every other setting (126
-  UTF-16 code units, base 32). `FilePathTools` keeps its own settings and hash for any other caller. Specifying a
-  hash of our own was considered instead, and rejected:
+  different Eclipse Collections versions could name the same file differently. Since [#1414], a copy of
+  `longSpreadOne` in path provider V1's code, with tests that pin its output, removes that risk; only the credit
+  remains. Path provider V1 names its files with a `FilePathFormatter` of its own, giving it that hash and stating
+  every other setting (126 UTF-16 code units, base 32). `FilePathTools` keeps its own settings and hash for any
+  other caller. Specifying a hash of our own was considered instead, and rejected:
   - **Hashed names already exist.** legend-pure's own `platform_dsl_mapping` module has one, for the function
     `propertyMappingByPropertyNameAndTargetIdWithInlineResolution`. A function's element name includes its
     parameter and return types, so any module can produce one.
@@ -886,8 +886,8 @@ Exit: two builds can be compared by serializable form in any environment, whatev
 - **Copy `longSpreadOne` into path provider V1,** crediting Eclipse Collections, with tests that pin today's file
   names (see [section 5](#5-other-details-a-specification-has-to-pin-down)). Path provider V1 names its files with
   a `FilePathFormatter`, a general-purpose tool that takes every setting from its caller, the hash function among
-  them, so the hash lives with the format that fixes it. No file name changes. Done on 2026-12-10, ahead of the
-  rest of this phase, on branch `serialization/file_name_hash`.
+  them, so the hash lives with the format that fixes it. No file name changes. Done and merged on 2026-12-10, ahead
+  of the rest of this phase ([#1414]).
 
 Exit: serializable forms, and builds written with element V1 and metadata V2, are identical across repeated builds
 and across the matrix, or every difference is recorded for the compiler plan.
@@ -1068,7 +1068,8 @@ critical path for the invariant.
   interfaces stay compatible.
 - **The file-name hash does not change,** so no file name changes. The copy of `longSpreadOne` in path provider V1
   is tested to give today's names (see [section 5](#5-other-details-a-specification-has-to-pin-down)).
-  `FilePathTools` keeps its methods and their behavior, through a `FilePathFormatter` with its own settings.
+  `FilePathTools` keeps its methods and their behavior, through a `FilePathFormatter` with its own settings, except
+  that a name that must be cut to nothing and starts with an unpaired low surrogate no longer throws ([#1414]).
 - **If a Phase 2 fix changes an uncompressed format,** it gets a new version through the existing extension
   mechanism, and readers keep the old version.
 - **Builds** place no new requirement on dependencies, under any option.
@@ -1161,3 +1162,4 @@ critical path for the invariant.
 [#1402]: https://github.com/finos/legend-pure/pull/1402
 [#1408]: https://github.com/finos/legend-pure/pull/1408
 [#1413]: https://github.com/finos/legend-pure/pull/1413
+[#1414]: https://github.com/finos/legend-pure/pull/1414
