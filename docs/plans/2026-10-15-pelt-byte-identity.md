@@ -783,6 +783,7 @@ plan, since the plans may never be merged.
 - **Checked against Java.** Java reads the draft's worked example, which the Python writer produced, as the same
   form. Java's writer produces the draft's file-name hashes and file names, those of element back reference files
   included, and its string index test vectors except the three on which it fails (the draft's section 12, item 2).
+  The fix for that item, open as [#1416], writes those three as the draft does, and its tests check them.
   The vectors that the third review added, of string ID widths, wider lengths, values, and a manifest, were checked
   against Java in the same way, and against a second reader and writer written from the draft alone.
 - **Departures.** The draft's section 12 lists where the Java implementation departs from it, each a bug: for
@@ -790,7 +791,8 @@ plan, since the plans may never be merged.
   can come at once, one per bug, except the one for Float and Decimal values (item 8), which follows decision 11
   (Phase 1); the others, which change files or add errors, wait for a scan of existing models. [#1408] fixed
   item 3, the big integer encoding of Integer literals whose values fit in a `long` (section 5), and [#1415] fixed
-  item 1 after its scan: writers reject unpaired surrogates instead of writing `?`.
+  item 1 after its scan: writers reject unpaired surrogates instead of writing `?`. The fix for item 2, which
+  changes no file and adds no error, is open as [#1416].
 - **The reference ID parser.** `GraphPath.parse`, which reads reference IDs (`ReferenceIdResolverV1.java:55`),
   accepts more than the syntax (the draft's section 9.3). Some of that is by design and can stay: whitespace and
   `.p[name='k']`, which its tests pin (`TestGraphPath.java:818` to `:868`), `::` for the root package
@@ -1171,3 +1173,4 @@ critical path for the invariant.
 [#1413]: https://github.com/finos/legend-pure/pull/1413
 [#1414]: https://github.com/finos/legend-pure/pull/1414
 [#1415]: https://github.com/finos/legend-pure/pull/1415
+[#1416]: https://github.com/finos/legend-pure/pull/1416

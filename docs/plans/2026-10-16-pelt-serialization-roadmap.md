@@ -113,7 +113,8 @@ reject unpaired surrogates, which they used to write as `?`.
    - the fixes for the departures that the draft lists (its section 12) and that change no file and add no error,
      and for the bugs in the reference ID parser that its first review found, which reject no ID that a writer wrote
      (byte identity's Phase 0), one per bug. The one for Float and Decimal values waits for byte identity's decision 11
-     (its Phase 1);
+     (its Phase 1), and the one for strings such as `x[']`, on which the string index writer fails, is open as
+     [#1416];
    - the strings document's remaining hazard fixes (its section 8), one per bug, beginning with two checks that
      keep legend-pure's fixes from being undone: the build rule against default-charset calls (its item 1), and
      test runs under another charset and another locale (its item 8); and its scans of existing models;
@@ -145,3 +146,4 @@ reject unpaired surrogates, which they used to write as `?`.
 [#1413]: https://github.com/finos/legend-pure/pull/1413
 [#1414]: https://github.com/finos/legend-pure/pull/1414
 [#1415]: https://github.com/finos/legend-pure/pull/1415
+[#1416]: https://github.com/finos/legend-pure/pull/1416
