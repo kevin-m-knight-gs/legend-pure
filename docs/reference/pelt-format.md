@@ -867,16 +867,18 @@ A back reference is an object with one key, its kind: `application`, `modelEleme
 
 ## 12. Departures of the Java implementation
 
-Each of these is a bug in legend-pure at `a67907c83`; items 3 and 11 have since been fixed, at `fcb71386c` and
-`63e43da17`. A fix that changes no file and adds no error can be made at once, unless the rule it follows is still a
-proposal, as section 5.1's rule for numerals is (item 8). A fix that changes files written today, as the fix for
-item 6 does where a file holds such a tie, comes after a scan of existing models shows which it affects, and so does
-one that adds an error, as the fixes for items 1, 4, 5, 7, and 9 do. The fix for item 11 changed every compressed
-file, but only in its deflate stream, so it changed no form and no uncompressed counterpart, every reader reads the
-new files, and it needed no scan.
+Each of these is a bug in legend-pure at `a67907c83`; items 1, 3, and 11 have since been fixed, at `7566aec6b`,
+`fcb71386c`, and `63e43da17`. A fix that changes no file and adds no error can be made at once, unless the rule it
+follows is still a proposal, as section 5.1's rule for numerals is (item 8). A fix that changes files written today,
+as the fix for item 6 does where a file holds such a tie, comes after a scan of existing models shows which it
+affects, and so does one that adds an error, as the fix for item 1 did and the fixes for items 4, 5, 7, and 9 do.
+The fix for item 11 changed every compressed file, but only in its deflate stream, so it changed no form and no
+uncompressed counterpart, every reader reads the new files, and it needed no scan.
 
 1. **Unpaired surrogates** are written as `?` (`0x3F`), without an error, since `String.getBytes` replaces them
-   (`StringWriterV3.java:134`). Section 2.1 requires an error.
+   (`StringWriterV3.java:134`). Section 2.1 requires an error. Fixed at `7566aec6b`, after which element version 1
+   rejects a String value or instance name that holds one, saying which part of the element holds it, and every
+   string index version rejects any string that holds one.
 2. **Bracketed strings whose two quotes would be one character.** For a string such as `x[']` or `a[k=']`, where
    the quote after `[` or `=` is also the quote before `]`, section 4.2 makes the string simple bracketed, but the
    string index writer throws `StringIndexOutOfBoundsException` (`StringWriterV3.java:415` and `:425`). So no
