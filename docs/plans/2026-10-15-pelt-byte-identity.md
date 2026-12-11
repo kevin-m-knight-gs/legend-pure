@@ -762,7 +762,7 @@ serializable forms. It comes in Phase 6.
 
 Exit: someone can write a decoder, an encoder, and the content digest from the document alone. Phase 6 tests that.
 
-**Status (2026-12-10):** drafted on 2026-11-20, on branch `serialization/pelt_format`, with the strings document's
+**Status (2026-12-11):** drafted on 2026-11-20, on branch `serialization/pelt_format`, with the strings document's
 decisions 1 (for serialization), 9, and 10, and decision 6. Its digest encoding, its text encoding, and its rule
 that Float and Decimal numerals compare as written are proposals, for decisions 10, 13, and 11. Two reviews, on
 2026-11-21, corrected it, and a third, on 2026-11-22, corrected it and added test vectors. On 2026-11-23, its note
@@ -770,8 +770,9 @@ on Windows device names and the opening of its section 12, on when departures ca
 2026-11-24, its note on the numerals that Java's compiler writes was cut to what does not depend on Decimal's rule.
 On 2026-12-09, Phase 5 added the canonical deflate encoder as its section 14, and its section 6.3 now requires the
 encoder's stream. On 2026-12-10, after [#1413], its departure 11, compression with the JDK's zlib, was marked
-fixed, and after [#1415], its departure 1, unpaired surrogates written as `?`. It stands on its own and cites no
-plan, since the plans may never be merged.
+fixed, and after [#1415], its departure 1, unpaired surrogates written as `?`. On 2026-12-11, after [#1416], its
+departure 2, strings such as `x[']` on which the string index writer failed, was marked fixed. It stands on its own
+and cites no plan, since the plans may never be merged.
 
 - **Checked against the files.** A reader and writer written in Python from the draft alone decoded every element
   and module metadata file of the 5.112.1 platform and pure jars and of 142 legend-engine jars at 5.3.1-SNAPSHOT,
@@ -782,17 +783,17 @@ plan, since the plans may never be merged.
   text encoding of module metadata was not exercised.
 - **Checked against Java.** Java reads the draft's worked example, which the Python writer produced, as the same
   form. Java's writer produces the draft's file-name hashes and file names, those of element back reference files
-  included, and its string index test vectors except the three on which it fails (the draft's section 12, item 2).
-  The fix for that item, open as [#1416], writes those three as the draft does, and its tests check them.
+  included, and its string index test vectors except the three on which it failed (the draft's section 12, item 2).
+  Since [#1416], it writes those three as the draft does, and its tests check them.
   The vectors that the third review added, of string ID widths, wider lengths, values, and a manifest, were checked
   against Java in the same way, and against a second reader and writer written from the draft alone.
 - **Departures.** The draft's section 12 lists where the Java implementation departs from it, each a bug: for
-  example, the string index writer fails on strings such as `x[']`. The fixes that change no file and add no error
+  example, the string index writer failed on strings such as `x[']`. The fixes that change no file and add no error
   can come at once, one per bug, except the one for Float and Decimal values (item 8), which follows decision 11
   (Phase 1); the others, which change files or add errors, wait for a scan of existing models. [#1408] fixed
-  item 3, the big integer encoding of Integer literals whose values fit in a `long` (section 5), and [#1415] fixed
-  item 1 after its scan: writers reject unpaired surrogates instead of writing `?`. The fix for item 2, which
-  changes no file and adds no error, is open as [#1416].
+  item 3, the big integer encoding of Integer literals whose values fit in a `long` (section 5); [#1415] fixed
+  item 1 after its scan, so writers reject unpaired surrogates instead of writing `?`; and [#1416] fixed item 2,
+  changing no file.
 - **The reference ID parser.** `GraphPath.parse`, which reads reference IDs (`ReferenceIdResolverV1.java:55`),
   accepts more than the syntax (the draft's section 9.3). Some of that is by design and can stay: whitespace and
   `.p[name='k']`, which its tests pin (`TestGraphPath.java:818` to `:868`), `::` for the root package
