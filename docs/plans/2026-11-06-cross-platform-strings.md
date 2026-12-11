@@ -13,7 +13,8 @@ draft, `docs/reference/pelt-format.md`, states them. On 2026-11-23, section 6.5 
 ASCII. On 2026-12-01, sections 3 and 6.4 noted that `StringEscape` also writes the strings in `toRepresentation`'s
 text since [#1410]. On 2026-12-10, sections 1.6, 6.4, and 6.5 noted that path provider V1 has named its files with
 a `FilePathFormatter` and a copy of the hash of its own since [#1414], and sections 1.6, 3, 6.2, 9, and 11 noted
-that PELT writers have rejected unpaired surrogates since [#1415].
+that PELT writers have rejected unpaired surrogates since [#1415]. On 2026-12-11, sections 6.5, 9, and 11, and
+decision 10, noted that they have rejected path segments outside ASCII since [#1418].
 Related: [byte-identical PELT files](2026-10-15-pelt-byte-identity.md),
 [PELT consistency checks](2026-10-15-pelt-consistency-checks.md),
 [path provider and reference ID versions](2026-10-16-pelt-path-provider-and-reference-id-versions.md), and the
@@ -498,10 +499,11 @@ reject octal escapes and dropped backslashes, since writers never write them.
 ### 6.5 File names
 
 - legend-pure's grammar allows only ASCII element names, so path provider V1 says so (decision 10, made on
-  2026-11-20), and serialization reports any other path segment as a build-time error, after a scan of existing
-  models. Two more checks belong with it, as build-time errors on every platform, if the byte-identity plan's
-  decision 7 takes the recommended error: case-only collisions, and Windows device names, in element paths and
-  module names, compared without regard to case (`NUL` at least; all of them, for earlier Windows versions).
+  2026-11-20), and since [#1418], after a scan of existing models found none, serialization reports any other path
+  segment as a build-time error. Two more checks belong with it, as build-time errors on every platform, if the
+  byte-identity plan's decision 7 takes the recommended error: case-only collisions, and Windows device names, in
+  element paths and module names, compared without regard to case (`NUL` at least; all of them, for earlier Windows
+  versions).
 - If element names outside ASCII are ever needed, for example if legend-engine models with quoted identifiers
   become PELTs, a new path provider version has to name their files. The rest of this section sets out options for
   that version, to consider when it is needed. None is chosen (decision 13). Such a version also has to avoid
@@ -718,9 +720,10 @@ For the recommended combination. Items marked *now* are the hazards of section 8
   (`CompiledSupport.java:1661` to `:1702`, and the interpreted natives), through a shared helper for code point
   offsets; PCT tests with supplementary characters; documentation that defines a character; and `split` and `trim`
   as decided.
-- **Serialization:** writers reject unpaired surrogates, as they have since [#1415]; non-ASCII path segments are a
-  build-time error, and so are case-only collisions and Windows device names, in element paths and module names,
-  if the byte-identity plan's decision 7 takes the recommended error, each after its scan.
+- **Serialization:** writers reject unpaired surrogates, as they have since [#1415], and path segments outside
+  ASCII, as they have since [#1418]; case-only collisions and Windows device names, in element paths and module
+  names, are build-time errors too if the byte-identity plan's decision 7 takes the recommended error, each after
+  its scan.
 - **Specification:** `pelt-format.md` (the byte-identity plan's Phase 0) states UTF-8 byte lengths, the O1 orders
   with test vectors, the reference ID escapes, and the file-name rules. The rules for compilers (its Phase 6) state
   the coordinate rules of section 4.
@@ -798,12 +801,12 @@ In one table:
 
 ## 11. Order of work
 
-1. **Now, independently:** the fixes in section 8, one per bug, of which item 2 and the first step of item 9 are
-   done ([#1403], [#1404], and [#1402]), and item 1 is done in legend-pure ([#1405]) except for its build rule; the
-   scans (escapes in literals, non-ASCII path segments, case-only collisions, and device names; the one for
-   unpaired surrogates is done, and [#1415] followed it); and PCT tests that record each store's current results
-   for supplementary characters, with exclusions where needed, so that the differences are visible before L2
-   changes them.
+1. **Now, independently:** the fixes in section 8, one per bug, of which item 2 and the first step of item 9 are done
+   ([#1403], [#1404], and [#1402]), and item 1 is done in legend-pure ([#1405]) except for its build rule; the scans
+   (escapes in literals, case-only collisions, and device names; the ones for unpaired surrogates and non-ASCII path
+   segments are done, and [#1415] and [#1418] followed them); and PCT tests that record each store's current results
+   for supplementary characters, with exclusions where needed, so that the differences are visible before L2 changes
+   them.
 2. **With the byte-identity plan's Phases 0 and 3:** the string rules of this document's 6.1 to 6.5 in
    `pelt-format.md` (its sections 2, 8, and 9), and the corpus cases. Phase 0's draft of 2026-11-20 states the
    rules; the corpus cases remain.
@@ -830,7 +833,8 @@ In one table:
 8. **`split`:** a literal separator, as documented, or a set of characters, as implemented.
 9. **Orders in existing versions:** decided on 2026-11-20: O1, written down in `pelt-format.md`, section 2.3.
 10. **Path segments in path provider V1:** decided on 2026-11-20: ASCII only, with any other segment a build-time
-    error (`pelt-format.md`, section 8.2). Names outside ASCII wait for a later path provider version (decision 13).
+    error (`pelt-format.md`, section 8.2). Done in legend-pure ([#1418]). Names outside ASCII wait for a later
+    path provider version (decision 13).
 11. **Case mapping:** decided on 2026-11-20: `Locale.ROOT` everywhere a locale is required, for case mapping and for
     formatting alike, with any locale-aware variants as separate functions. Done in legend-pure ([#1404]).
 12. **A code point escape in literals,** such as `\u{1F600}`: add it, or not.
@@ -853,3 +857,4 @@ In one table:
 [#1410]: https://github.com/finos/legend-pure/pull/1410
 [#1414]: https://github.com/finos/legend-pure/pull/1414
 [#1415]: https://github.com/finos/legend-pure/pull/1415
+[#1418]: https://github.com/finos/legend-pure/pull/1418

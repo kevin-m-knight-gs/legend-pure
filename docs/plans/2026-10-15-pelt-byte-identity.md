@@ -175,6 +175,7 @@ Serializing is generating and encoding, and deserializing is decoding:
 - **The serializable form keeps everything that any encoding keeps,** or files that differ would decode to equal
   serializable forms. Section 5 lists the values for which today's classes fall short.
 - **An encoder rejects a serializable form that its version cannot represent.** It never drops any part of it.
+  Metadata V1 dropped dependencies until [#1419].
 - **For files written with the same versions, serializable forms are equal exactly when uncompressed counterparts
   are** (F2). Phase 2's round-trip tests check this.
 
@@ -646,7 +647,10 @@ it the three benefits above. Whether they are worth more than today's compressio
   Collections' `SpreadFunctions.longSpreadOne` to the running value and adds the code point. `longSpreadOne` is five
   operations on a 64-bit value: three xor-shifts and two multiplications by constants. Specify it exactly, with test
   vectors, and credit Eclipse Collections (EPL-1.0 and EDL-1.0) as its source; base-32 digits `0-9a-v`
-  (`Long.toUnsignedString(x, 32)`); left-padded with `0` to 13 characters.
+  (`Long.toUnsignedString(x, 32)`); left-padded with `0` to 13 characters. The build-time error for segments outside
+  ASCII came with [#1418], and affected no model: every grammar in legend-pure takes element names from M4's
+  `ValidString`, which allows only ASCII, module names are lowercase ASCII, and a scan of the PELT files in the Legend
+  jars of a local Maven repository found no file name outside ASCII.
 - **Keeping the file-name hash.** `SpreadFunctions` does not document its output as stable, so two writers with
   different Eclipse Collections versions could name the same file differently. Since [#1414], a copy of
   `longSpreadOne` in path provider V1's code, with tests that pin its output, removes that risk; only the credit
@@ -771,8 +775,10 @@ on Windows device names and the opening of its section 12, on when departures ca
 On 2026-12-09, Phase 5 added the canonical deflate encoder as its section 14, and its section 6.3 now requires the
 encoder's stream. On 2026-12-10, after [#1413], its departure 11, compression with the JDK's zlib, was marked
 fixed, and after [#1415], its departure 1, unpaired surrogates written as `?`. On 2026-12-11, after [#1416], its
-departure 2, strings such as `x[']` on which the string index writer failed, was marked fixed. It stands on its own
-and cites no plan, since the plans may never be merged.
+departure 2, strings such as `x[']` on which the string index writer failed, was marked fixed, and after [#1417],
+[#1418], and [#1419], so were its departures 10, 7, and 4: back reference source types left out of the string index,
+names outside ASCII written as file names, and dependencies that metadata version 1 dropped. It stands on its own and
+cites no plan, since the plans may never be merged.
 
 - **Checked against the files.** A reader and writer written in Python from the draft alone decoded every element
   and module metadata file of the 5.112.1 platform and pure jars and of 142 legend-engine jars at 5.3.1-SNAPSHOT,
@@ -792,8 +798,10 @@ and cites no plan, since the plans may never be merged.
   can come at once, one per bug, except the one for Float and Decimal values (item 8), which follows decision 11
   (Phase 1); the others, which change files or add errors, wait for a scan of existing models. [#1408] fixed
   item 3, the big integer encoding of Integer literals whose values fit in a `long` (section 5); [#1415] fixed
-  item 1 after its scan, so writers reject unpaired surrogates instead of writing `?`; and [#1416] fixed item 2,
-  changing no file.
+  item 1 after its scan, so writers reject unpaired surrogates instead of writing `?`; [#1416] and [#1417] fixed
+  items 2 and 10, changing no file; and [#1418] and [#1419] fixed items 7 and 4 after their scans, so writers
+  reject names outside ASCII in element paths and module names, and metadata V1 rejects a manifest with
+  dependencies instead of dropping them.
 - **The reference ID parser.** `GraphPath.parse`, which reads reference IDs (`ReferenceIdResolverV1.java:55`),
   accepts more than the syntax (the draft's section 9.3). Some of that is by design and can stay: whitespace and
   `.p[name='k']`, which its tests pin (`TestGraphPath.java:818` to `:868`), `::` for the root package
@@ -885,8 +893,8 @@ Exit: two builds can be compared by serializable form in any environment, whatev
 - **Reject unpaired surrogates, path segments outside ASCII, case-only path collisions, and Windows device names,**
   each after its scan of existing models, the last two if decision 7 takes the recommended error (see
   [section 5](#5-other-details-a-specification-has-to-pin-down)). Device names are rejected in module names as
-  well as in element paths. Unpaired surrogates have been rejected since 2026-12-10, ahead of the rest of this
-  phase ([#1415]).
+  well as in element paths. Unpaired surrogates have been rejected since 2026-12-10, and path segments outside
+  ASCII since 2026-12-11, ahead of the rest of this phase ([#1415], [#1418]).
 - **Make Decimals meet decision 14,** most likely with canonical names from a rule in the factory, beside Float's,
   once the rule is chosen (see [section 5](#5-other-details-a-specification-has-to-pin-down)). A rule that renames
   Decimals comes after a scan of the files it changes, and before Phase 3's corpus records Decimal names.
@@ -1079,6 +1087,13 @@ critical path for the invariant.
   that a name that must be cut to nothing and starts with an unpaired low surrogate no longer throws ([#1414]).
 - **Rejecting unpaired surrogates** ([#1415]) changes no file. A model without one is written as before, and one
   with one fails to serialize instead of losing the value. The scan found no such model (section 5).
+- **Adding back reference source types to the string index** ([#1417]) changes no file. Any element that could be
+  serialized before already had the string.
+- **Rejecting names outside ASCII** ([#1418]) changes no file. Readers still find no file for such a name, as
+  before, and the scan found no such model (section 5).
+- **Rejecting dependencies in metadata V1** ([#1419]) changes no file. V1 writes every manifest that it can hold
+  as before, and nothing outside tests writes it. The files that legend-pure 5.63.0, which predates dependencies,
+  wrote with it read as before, and V1 writes each back with the same bytes.
 - **If a Phase 2 fix changes an uncompressed format,** it gets a new version through the existing extension
   mechanism, and readers keep the old version.
 - **Builds** place no new requirement on dependencies, under any option.
@@ -1175,3 +1190,6 @@ critical path for the invariant.
 [#1414]: https://github.com/finos/legend-pure/pull/1414
 [#1415]: https://github.com/finos/legend-pure/pull/1415
 [#1416]: https://github.com/finos/legend-pure/pull/1416
+[#1417]: https://github.com/finos/legend-pure/pull/1417
+[#1418]: https://github.com/finos/legend-pure/pull/1418
+[#1419]: https://github.com/finos/legend-pure/pull/1419

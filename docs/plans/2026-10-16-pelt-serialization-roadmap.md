@@ -101,8 +101,11 @@ release after 5.116.0 is the first that writes with the encoder, and freezes it.
 Phase 2 items, also ahead of this order ([#1414]): path provider V1 names its files with a copy of the file-name
 hash of its own, so file names no longer depend on the version of Eclipse Collections. No file name changed. So is
 the fix for departure 1, which adds an error, after its scan found no model that it breaks ([#1415]): PELT writers
-reject unpaired surrogates, which they used to write as `?`. So is the fix for departure 2, which changed no file
-([#1416]): the string index writer no longer fails on strings such as `x[']`.
+reject unpaired surrogates, which they used to write as `?`. So are the fixes for departures 2 and 10, which changed
+no file ([#1416], [#1417]): the string index writer no longer fails on strings such as `x[']`, and element V1 gives
+the string index the source types of back reference properties. So are the fixes for departures 7 and 4, which add
+errors, after their scans found no model that they break ([#1418], [#1419]): PELT writers reject names outside ASCII
+in element paths and module names, and metadata V1 rejects a manifest with dependencies, which it used to drop.
 
 1. **Now, in parallel:**
    - byte identity's Phase 0, the specification of the serializable form and the encoding, with the strings
@@ -111,10 +114,10 @@ reject unpaired surrogates, which they used to write as `?`. So is the fix for d
      A draft, `docs/reference/pelt-format.md`, was written the same day, and reviews have corrected it since.
      Byte identity's decisions 10, 11, and 13, on the digest encoding, on Float and Decimal in the serializable
      form, and on the text encoding, remain, and the draft proposes answers for them;
-   - the fixes for the departures that the draft lists (its section 12) and that change no file and add no error,
-     and for the bugs in the reference ID parser that its first review found, which reject no ID that a writer wrote
-     (byte identity's Phase 0), one per bug. The one for Float and Decimal values waits for byte identity's decision 11
-     (its Phase 1);
+   - the fixes for the bugs in the reference ID parser that the draft's first review found, which reject no ID that a
+     writer wrote (byte identity's Phase 0), one per bug. Of the departures that the draft lists (its section 12),
+     every one whose fix changes no file and adds no error is fixed but the one for Float and Decimal values, which
+     waits for byte identity's decision 11 (its Phase 1);
    - the strings document's remaining hazard fixes (its section 8), one per bug, beginning with two checks that
      keep legend-pure's fixes from being undone: the build rule against default-charset calls (its item 1), and
      test runs under another charset and another locale (its item 8); and its scans of existing models;
@@ -147,3 +150,6 @@ reject unpaired surrogates, which they used to write as `?`. So is the fix for d
 [#1414]: https://github.com/finos/legend-pure/pull/1414
 [#1415]: https://github.com/finos/legend-pure/pull/1415
 [#1416]: https://github.com/finos/legend-pure/pull/1416
+[#1417]: https://github.com/finos/legend-pure/pull/1417
+[#1418]: https://github.com/finos/legend-pure/pull/1418
+[#1419]: https://github.com/finos/legend-pure/pull/1419
