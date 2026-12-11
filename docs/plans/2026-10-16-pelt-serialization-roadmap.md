@@ -1,6 +1,6 @@
 # PELT serialization plans: roadmap
 
-Status: 2026-10-16, last updated 2026-12-10.
+Status: 2026-10-16, last updated 2026-12-11.
 
 Three plans change PELT serialization. A fourth document sets out options for handling strings across platforms
 and languages: some of its decisions become rules in the byte-identity specification, and the rest reach beyond
@@ -101,7 +101,8 @@ release after 5.116.0 is the first that writes with the encoder, and freezes it.
 Phase 2 items, also ahead of this order ([#1414]): path provider V1 names its files with a copy of the file-name
 hash of its own, so file names no longer depend on the version of Eclipse Collections. No file name changed. So is
 the fix for departure 1, which adds an error, after its scan found no model that it breaks ([#1415]): PELT writers
-reject unpaired surrogates, which they used to write as `?`.
+reject unpaired surrogates, which they used to write as `?`. So is the fix for departure 2, which changed no file
+([#1416]): the string index writer no longer fails on strings such as `x[']`.
 
 1. **Now, in parallel:**
    - byte identity's Phase 0, the specification of the serializable form and the encoding, with the strings
@@ -113,8 +114,7 @@ reject unpaired surrogates, which they used to write as `?`.
    - the fixes for the departures that the draft lists (its section 12) and that change no file and add no error,
      and for the bugs in the reference ID parser that its first review found, which reject no ID that a writer wrote
      (byte identity's Phase 0), one per bug. The one for Float and Decimal values waits for byte identity's decision 11
-     (its Phase 1), and the one for strings such as `x[']`, on which the string index writer fails, is open as
-     [#1416];
+     (its Phase 1);
    - the strings document's remaining hazard fixes (its section 8), one per bug, beginning with two checks that
      keep legend-pure's fixes from being undone: the build rule against default-charset calls (its item 1), and
      test runs under another charset and another locale (its item 8); and its scans of existing models;
