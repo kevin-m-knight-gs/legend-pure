@@ -867,14 +867,14 @@ A back reference is an object with one key, its kind: `application`, `modelEleme
 
 ## 12. Departures of the Java implementation
 
-Each of these is a bug in legend-pure at `a67907c83`; items 1, 2, 3, and 11 have since been fixed, at
-`7566aec6b`, `56d51bc3b`, `fcb71386c`, and `63e43da17`. A fix that changes no file and adds no error can be made at
-once, as item 2's was, unless the rule it follows is still a proposal, as section 5.1's rule for numerals is
-(item 8). A fix that changes files written today, as the fix for item 6 does where a file holds such a tie, comes
-after a scan of existing models shows which it affects, and so does one that adds an error, as the fix for item 1
-did and the fixes for items 4, 5, 7, and 9 do. The fix for item 11 changed every compressed file, but only in its
-deflate stream, so it changed no form and no uncompressed counterpart, every reader reads the new files, and it
-needed no scan.
+Each of these is a bug in legend-pure at `a67907c83`; items 1, 2, 3, 4, 7, 10, and 11 have since been fixed, at
+`7566aec6b`, `56d51bc3b`, `fcb71386c`, `7153792d8`, `174134d45`, `13ae6f7bf`, and `63e43da17`. A fix that changes no
+file and adds no error can be made at once, as the fixes for items 2 and 10 were, unless the rule it follows is still
+a proposal, as section 5.1's rule for numerals is (item 8). A fix that changes files written today, as the fix for
+item 6 does where a file holds such a tie, comes after a scan of existing models shows which it affects, and so does
+one that adds an error, as the fixes for items 1, 4, and 7 did and the fixes for items 5 and 9 do. The fix for item 11
+changed every compressed file, but only in its deflate stream, so it changed no form and no uncompressed counterpart,
+every reader reads the new files, and it needed no scan.
 
 1. **Unpaired surrogates** are written as `?` (`0x3F`), without an error, since `String.getBytes` replaces them
    (`StringWriterV3.java:134`). Section 2.1 requires an error. Fixed at `7566aec6b`, after which element version 1
@@ -891,7 +891,7 @@ needed no scan.
    writes it in the big integer form, which section 6.2 reserves for values outside the `i64` range. Fixed at
    `fcb71386c`, after which element version 1 writes such an Integer as section 6.2 requires.
 4. **Metadata version 1 drops dependencies.** It writes a manifest that has dependencies without them, rather than
-   rejecting it (section 7.3).
+   rejecting it (section 7.3). Fixed at `7153792d8`, after which metadata version 1 rejects such a manifest.
 5. **Source IDs of instances.** Element version 1 writes one source ID for the element, and does not check that each
    instance's source information has the same one (section 6.2). No file is known to be affected, although files
    cannot show it, since each holds one source ID. An instance with source information belongs to the element only
@@ -904,8 +904,9 @@ needed no scan.
    information. And since duplicates are removed only when they are next to each other (`ListHelper.java:116`,
    called from `ElementBackReferenceMetadata.java:237`), two equal reference usages with a tie between them both
    remain, although section 5.2 allows no duplicates.
-7. **Names outside ASCII** in element paths and module names are written, not rejected (section 8.2). legend-pure's
-   M3 grammar and its check on module names do not let them arise.
+7. **Names outside ASCII** in element paths and module names are written, not rejected (section 8.2). legend-pure's M3
+   grammar and its check on module names do not let them arise. Fixed at `174134d45`, after which legend-pure rejects
+   such a name before it writes any file for it.
 8. **The Java form classes.** `Value` holds Float and Decimal values as `BigDecimal`, which loses a negative zero
    and leading zeros, and tells apart values that the form writes as one numeral: a Decimal `1e3d` built from a
    compiled graph (`1E+3`) differs from the same value read back from its file (`1000`). It also compares integers by
@@ -919,7 +920,8 @@ needed no scan.
 10. **Source types of back reference properties.** Element version 1 writes the source type of each back reference
     property it writes, but does not add it to the strings for the string index (`SerializerV1.java:195`), so it
     would throw if the string were not there for another reason. In the files checked, it always was. No file is
-    affected.
+    affected. Fixed at `13ae6f7bf`, after which it adds the source type with the name. The fix changed no file, since
+    the writer could write one only when the string was already there.
 11. **Compression.** Element version 2 and metadata version 3 compress with the JDK's `Deflater` at level 7
     (`ConcreteElementSerializerV2.java:50`, `ModuleMetadataSerializerV3.java:125`), not with the canonical deflate
     encoder (section 14). `Deflater` delegates to the zlib that the JDK was built with, and zlib's output differs
@@ -1194,8 +1196,8 @@ The end line, 200, takes the source information to the 2-byte width:
 01 00 03 00 07 00 C8 00 01
 ```
 
-An encoder of metadata version 1 rejects this form, since it has a dependency (section 7.3). legend-pure's drops
-the dependency instead (section 12, item 4).
+An encoder of metadata version 1 rejects this form, since it has a dependency (section 7.3). legend-pure's dropped
+the dependency until `7153792d8` (section 12, item 4).
 
 **Canonical deflate (section 14).** Each input is defined so that any language can make it. The `lcg` inputs come
 from a generator that starts from x = 1, and for each byte sets x to (1,103,515,245 * x + 12,345) mod 2^31 and takes
