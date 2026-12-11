@@ -1,6 +1,6 @@
 # PELT format
 
-Status: draft, 2026-12-10. This document describes the PELT files that legend-pure writes and reads at `a67907c83`,
+Status: draft, 2026-12-11. This document describes the PELT files that legend-pure writes and reads at `a67907c83`,
 except that it specifies how to compress them (section 14), which legend-pure has done only since `63e43da17`
 (section 12, item 11).
 Three rules in it were decided on 2026-11-20: strings in files are well-formed UTF-8 (section 2.1), existing
@@ -867,13 +867,14 @@ A back reference is an object with one key, its kind: `application`, `modelEleme
 
 ## 12. Departures of the Java implementation
 
-Each of these is a bug in legend-pure at `a67907c83`; items 1, 3, and 11 have since been fixed, at `7566aec6b`,
-`fcb71386c`, and `63e43da17`. A fix that changes no file and adds no error can be made at once, unless the rule it
-follows is still a proposal, as section 5.1's rule for numerals is (item 8). A fix that changes files written today,
-as the fix for item 6 does where a file holds such a tie, comes after a scan of existing models shows which it
-affects, and so does one that adds an error, as the fix for item 1 did and the fixes for items 4, 5, 7, and 9 do.
-The fix for item 11 changed every compressed file, but only in its deflate stream, so it changed no form and no
-uncompressed counterpart, every reader reads the new files, and it needed no scan.
+Each of these is a bug in legend-pure at `a67907c83`; items 1, 2, 3, and 11 have since been fixed, at
+`7566aec6b`, `56d51bc3b`, `fcb71386c`, and `63e43da17`. A fix that changes no file and adds no error can be made at
+once, as item 2's was, unless the rule it follows is still a proposal, as section 5.1's rule for numerals is
+(item 8). A fix that changes files written today, as the fix for item 6 does where a file holds such a tie, comes
+after a scan of existing models shows which it affects, and so does one that adds an error, as the fix for item 1
+did and the fixes for items 4, 5, 7, and 9 do. The fix for item 11 changed every compressed file, but only in its
+deflate stream, so it changed no form and no uncompressed counterpart, every reader reads the new files, and it
+needed no scan.
 
 1. **Unpaired surrogates** are written as `?` (`0x3F`), without an error, since `String.getBytes` replaces them
    (`StringWriterV3.java:134`). Section 2.1 requires an error. Fixed at `7566aec6b`, after which element version 1
@@ -883,7 +884,8 @@ uncompressed counterpart, every reader reads the new files, and it needed no sca
    the quote after `[` or `=` is also the quote before `]`, section 4.2 makes the string simple bracketed, but the
    string index writer throws `StringIndexOutOfBoundsException` (`StringWriterV3.java:415` and `:425`). So no
    element or metadata can be serialized that holds such a string, or a string that decomposes into one, such as
-   `a.x[']`. Fixing it changes no file, since no file can hold one.
+   `a.x[']`. Fixed at `56d51bc3b`, after which string index versions 2 and 3 write such a string as simple
+   bracketed. The fix changed no file, since no file could hold one.
 3. **Integers with leading zeros.** An Integer literal of more than 20 characters becomes a `BigInteger`, even when
    its value fits in an `i64`, as `000000000000000000001` does (`ModelRepository.java:602`). Element version 1 then
    writes it in the big integer form, which section 6.2 reserves for values outside the `i64` range. Fixed at
@@ -950,8 +952,8 @@ unit order, U+10000 sorts before U+E000.
 In the last row, U+10B00 is first in the table, with the ID 0, since its first code unit, U+D802, is less than
 U+E000.
 
-The next three are simple bracketed (section 4.2), although legend-pure's writer fails on them today (section
-12, item 2):
+The next three are simple bracketed (section 4.2). legend-pure's writer failed on them until `56d51bc3b`
+(section 12, item 2):
 
 | Strings | Bytes |
 |---|---|
