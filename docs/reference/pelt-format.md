@@ -1,12 +1,12 @@
 # PELT format
 
-Status: draft, 2026-12-11. This document describes the PELT files that legend-pure writes and reads at `a67907c83`,
+Status: draft, 2026-12-14. This document describes the PELT files that legend-pure writes and reads at `a67907c83`,
 except that it specifies how to compress them (section 14), which legend-pure has done only since `63e43da17`
 (section 12, item 11).
 Three rules in it were decided on 2026-11-20: strings in files are well-formed UTF-8 (section 2.1), existing
 versions keep their UTF-16 orders (section 2.3), and path segments under path provider version 1 are ASCII
-(section 8.2). Three parts are proposals, not yet decided: the digest encoding (section 10), the text encoding
-(section 11), and the rule that Float and Decimal numerals compare as written (section 5.1). Where the Java
+(section 8.2). Three more parts were decided on 2026-12-14: the rule that Float and Decimal numerals compare as
+written (section 5.1), the digest encoding (section 10), and the text encoding (section 11). Where the Java
 implementation departs from this document, [section 12](#12-departures-of-the-java-implementation) lists the
 departure. Each departure is a bug.
 
@@ -869,12 +869,11 @@ A back reference is an object with one key, its kind: `application`, `modelEleme
 
 Each of these is a bug in legend-pure at `a67907c83`; items 1, 2, 3, 4, 7, 10, and 11 have since been fixed, at
 `7566aec6b`, `56d51bc3b`, `fcb71386c`, `7153792d8`, `174134d45`, `13ae6f7bf`, and `63e43da17`. A fix that changes no
-file and adds no error can be made at once, as the fixes for items 2 and 10 were, unless the rule it follows is still
-a proposal, as section 5.1's rule for numerals is (item 8). A fix that changes files written today, as the fix for
-item 6 does where a file holds such a tie, comes after a scan of existing models shows which it affects, and so does
-one that adds an error, as the fixes for items 1, 4, and 7 did and the fixes for items 5 and 9 do. The fix for item 11
-changed every compressed file, but only in its deflate stream, so it changed no form and no uncompressed counterpart,
-every reader reads the new files, and it needed no scan.
+file and adds no error can be made at once, as the fixes for items 2 and 10 were and the fix for item 8 can be. A fix
+that changes files written today, as the fix for item 6 does where a file holds such a tie, comes after a scan of
+existing models shows which it affects, and so does one that adds an error, as the fixes for items 1, 4, and 7 did and
+the fixes for items 5 and 9 do. The fix for item 11 changed every compressed file, but only in its deflate stream, so
+it changed no form and no uncompressed counterpart, every reader reads the new files, and it needed no scan.
 
 1. **Unpaired surrogates** are written as `?` (`0x3F`), without an error, since `String.getBytes` replaces them
    (`StringWriterV3.java:134`). Section 2.1 requires an error. Fixed at `7566aec6b`, after which element version 1
