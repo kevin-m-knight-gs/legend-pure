@@ -8,7 +8,8 @@ the same day and revised on 2026-11-23. On 2026-11-24, it was reframed as a requ
 Decimal in the compiled graph holds the value its name writes. Canonical Decimal names, by a rule chosen outside
 this plan, are the expected way to meet it (section 5). Phase 5 began on 2026-12-09, ahead of the roadmap's order,
 and its encoder and the switch of the compressing extensions to it were merged on 2026-12-10 ([#1413]). The
-encoder's specification is in Phase 0's document.
+encoder's specification is in Phase 0's document. On 2026-12-14, decisions 10, 11, and 13 were made, on the digest
+encoding, on Float and Decimal in the serializable form, and on the text encoding, each as Phase 0's draft has it.
 
 ## Goal
 
@@ -607,9 +608,9 @@ it the three benefits above. Whether they are worth more than today's compressio
     any leading zeros. If such numerals occur, files that differ decode to equal serializable forms. Java's names
     hold neither, since they are plain strings of `BigDecimal` values (below), but other writers' files could.
     `Value` also errs the other way: it tells apart values that the form writes as one numeral, such as `1e3d`,
-    which is `1E+3` in the graph and `1000` in its file (below). Under the recommended option of decision 11, the
-    serializable form keeps the sign and the digit strings, and compares by them, which removes both problems for
-    every writer; the `BigDecimal` stays available.
+    which is `1E+3` in the graph and `1000` in its file (below). By decision 11, the serializable form keeps the
+    sign and the digit strings, and compares by them, which removes both problems for every writer; the
+    `BigDecimal` stays available. If names gain exponents, the form keeps those as written too.
   - **Integers** are values, whatever Java type holds them. `Value` compares them by Java type, so an `Integer` 5
     differs from a `Long` 5, and V1 chooses between its two integer encodings by Java type too (`BaseV1.java:222`).
     Both are consistent today, because `ModelRepository` and the deserializer choose types the same way. The
@@ -766,19 +767,19 @@ serializable forms. It comes in Phase 6.
 
 Exit: someone can write a decoder, an encoder, and the content digest from the document alone. Phase 6 tests that.
 
-**Status (2026-12-11):** drafted on 2026-11-20, on branch `serialization/pelt_format`, with the strings document's
-decisions 1 (for serialization), 9, and 10, and decision 6. Its digest encoding, its text encoding, and its rule
-that Float and Decimal numerals compare as written are proposals, for decisions 10, 13, and 11. Two reviews, on
-2026-11-21, corrected it, and a third, on 2026-11-22, corrected it and added test vectors. On 2026-11-23, its note
-on Windows device names and the opening of its section 12, on when departures can be fixed, were revised, and on
-2026-11-24, its note on the numerals that Java's compiler writes was cut to what does not depend on Decimal's rule.
-On 2026-12-09, Phase 5 added the canonical deflate encoder as its section 14, and its section 6.3 now requires the
-encoder's stream. On 2026-12-10, after [#1413], its departure 11, compression with the JDK's zlib, was marked
-fixed, and after [#1415], its departure 1, unpaired surrogates written as `?`. On 2026-12-11, after [#1416], its
-departure 2, strings such as `x[']` on which the string index writer failed, was marked fixed, and after [#1417],
-[#1418], and [#1419], so were its departures 10, 7, and 4: back reference source types left out of the string index,
-names outside ASCII written as file names, and dependencies that metadata version 1 dropped. It stands on its own and
-cites no plan, since the plans may never be merged.
+**Status (2026-12-14):** drafted on 2026-11-20, on branch `serialization/pelt_format`, with the strings document's
+decisions 1 (for serialization), 9, and 10, and decision 6. Its digest encoding, its rule that Float and Decimal
+numerals compare as written, and its text encoding were proposals until 2026-12-14, when decisions 10, 11, and 13
+adopted them. Two reviews, on 2026-11-21, corrected it, and a third, on 2026-11-22, corrected it and added test
+vectors. On 2026-11-23, its note on Windows device names and the opening of its section 12, on when departures can be
+fixed, were revised, and on 2026-11-24, its note on the numerals that Java's compiler writes was cut to what does not
+depend on Decimal's rule. On 2026-12-09, Phase 5 added the canonical deflate encoder as its section 14, and its
+section 6.3 now requires the encoder's stream. On 2026-12-10, after [#1413], its departure 11, compression with the
+JDK's zlib, was marked fixed, and after [#1415], its departure 1, unpaired surrogates written as `?`. On 2026-12-11,
+after [#1416], its departure 2, strings such as `x[']` on which the string index writer failed, was marked fixed, and
+after [#1417], [#1418], and [#1419], so were its departures 10, 7, and 4: back reference source types left out of the
+string index, names outside ASCII written as file names, and dependencies that metadata version 1 dropped. It stands
+on its own and cites no plan, since the plans may never be merged.
 
 - **Checked against the files.** A reader and writer written in Python from the draft alone decoded every element
   and module metadata file of the 5.112.1 platform and pure jars and of 142 legend-engine jars at 5.3.1-SNAPSHOT,
@@ -795,8 +796,8 @@ cites no plan, since the plans may never be merged.
   against Java in the same way, and against a second reader and writer written from the draft alone.
 - **Departures.** The draft's section 12 lists where the Java implementation departs from it, each a bug: for
   example, the string index writer failed on strings such as `x[']`. The fixes that change no file and add no error
-  can come at once, one per bug, except the one for Float and Decimal values (item 8), which follows decision 11
-  (Phase 1); the others, which change files or add errors, wait for a scan of existing models. [#1408] fixed
+  can come at once, one per bug, and so can the one for Float and Decimal values (item 8), now that decision 11 is
+  made (Phase 1); the others, which change files or add errors, wait for a scan of existing models. [#1408] fixed
   item 3, the big integer encoding of Integer literals whose values fit in a `long` (section 5); [#1415] fixed
   item 1 after its scan, so writers reject unpaired surrogates instead of writing `?`; [#1416] and [#1417] fixed
   items 2 and 10, changing no file; and [#1418] and [#1419] fixed items 7 and 4 after their scans, so writers
@@ -828,10 +829,10 @@ cites no plan, since the plans may never be merged.
 ### Phase 1: serializable-form tooling (F0, F2)
 
 Phase 2 compares builds with these tools, so they come first. They rely on the value fixes in the serializable
-form (section 5): integers compare by value, and Float and Decimal values compare as decision 11 decides, by sign
-and digit strings under its recommended option. So does Phase 2's encoder. The value fixes change no file and add
-no error, so they come at once, with the other such fixes (Phase 0), except the one for Float and Decimal, which
-follows decision 11. So this phase starts once decision 11 is made.
+form (section 5): integers compare by value, and Float and Decimal values compare by sign and digit strings
+(decision 11). So does Phase 2's encoder. The value fixes change no file and add no error, so they come at once,
+with the other such fixes (Phase 0). The one for Float and Decimal waited for decision 11, and this phase with it,
+so since that decision was made, on 2026-12-14, both can start.
 
 - **Rename `DeserializedConcreteElement` to `SerializableConcreteElement`,** first, so that these tools are
   written against the new name (see section 8). Its javadoc says that it is the form an element is serialized in,
@@ -1131,14 +1132,28 @@ critical path for the invariant.
    manifest.
 8. **Where the corpus lives,** and its size budget.
 9. **Which non-Java language comes first.**
-10. **The digest encoding:** a small encoding defined on the serializable form (recommended), or an existing
-    payload, such as element V1's with its string index version pinned, which takes two passes and cannot grow
-    (F0). The Phase 0 draft follows the first.
-11. **Float and Decimal in the serializable form:** the sign and digit strings as written (recommended), or
-    numeric values, with every encoder writing canonical digit strings. Under the second, files that write one
-    number in different ways decode to equal serializable forms, and encoding such a form again can change the
-    file's bytes. The first loses nothing that a file holds, whatever names the compiler gives Decimals (decision 14).
-    The Phase 0 draft follows the first.
+10. **The digest encoding:** decided on 2026-12-14: a small encoding defined on the serializable form, as the
+    Phase 0 draft has it. The alternative was an existing payload, such as element V1's with its string index
+    version pinned, which takes two passes and cannot grow (F0).
+11. **Float and Decimal in the serializable form:** decided on 2026-12-14: the numeral, as written, since the form
+    must lose nothing that a file holds. The [Decimal names proposal](2026-11-28-decimal-names.md) may give names
+    exponents, so the options are restated here by what each loses, exponents included:
+    - **The numeral, as written (chosen):** its sign, its digits before the point, and its digits after the point,
+      if it has one, leading and trailing zeros included. It loses nothing. No existing encoding writes an exponent.
+      If one comes to, the form keeps the exponent as written too, as an addition (F0), and never converts between
+      an exponent and the zeros it stands for.
+    - **An unscaled integer and a scale,** which is what the `BigDecimal` in today's `Value` holds. It loses the sign
+      of a negative zero, and leading zeros. With the exponents of the proposal's section 7, it would also lose
+      whether a numeral has one: `1E-100000` and the plain numeral of 100,002 characters that names the same Decimal
+      today have one unscaled integer and one scale (verified).
+    - **The number alone.** It loses trailing zeros as well, and with them the difference between `7.5d` and `7.50d`,
+      which are different Decimals today and under the proposal's sections 3.1 and 3.2. Under 3.2, it would also lose
+      the difference between `1E3` and `1000`.
+
+    Under either of the last two, files that differ can decode to equal serializable forms, and encoding such a form
+    again can change the file's bytes. The first serves every rule in the proposal, so it does not wait for the
+    choice among them. The form keeps what a name writes, and decision 14 requires the name to write the whole
+    value. The Phase 0 draft follows the first.
 12. **The canonical encoder's setting:** decided on 2026-11-20: the level-7-like setting. The encoder is frozen
     with one setting, and changing it later takes a new extension version. The prototype measured two
     ([results](2026-11-18-pelt-compression-measurements.md#10-the-canonical-encoder)):
@@ -1149,10 +1164,10 @@ critical path for the invariant.
       more, a fifth more than with the level-7-like setting.
 
     Settings between the two were not measured.
-13. **The text encoding,** in which the corpus holds forms (Phase 3): JSON in one fixed, indented layout, which
-    people can read and diff (recommended), or JSON canonicalized by RFC 8785, an existing scheme, which puts each
-    form on one line with its keys sorted. Either way, equal forms have equal text. The Phase 0 draft follows the
-    first.
+13. **The text encoding,** in which the corpus holds forms (Phase 3): decided on 2026-12-14: JSON in one fixed,
+    indented layout, which people can read and diff, as the Phase 0 draft has it. The alternative was JSON
+    canonicalized by RFC 8785, an existing scheme, which puts each form on one line with its keys sorted. Either
+    way, equal forms have equal text.
 14. **Float and Decimal names:** decided on 2026-11-22, revised on 2026-11-23, and reframed on 2026-11-24 as a
     requirement of fidelity: each Float and Decimal in the compiled graph holds exactly the value its name writes,
     so that its file reads back with nothing lost. Floats meet it today (section 5). For Decimals, the expected way
