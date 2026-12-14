@@ -9,10 +9,11 @@ Decimals (section 7), and corrects a bound that held only on JDK 21 and later (s
 of effects downstream, adds what the options do to equality and to PCT on legend-engine's platforms (section 3.2) and to
 agreement with legend-engine's own compiler (section 4), and what section 7's exponents do to the interpreted engine's
 `format` and `toDecimal` and to the values that Floats hold (section 7), with a recommendation for that engine's readers
-of names (section 9, item 6). The proposal offers the rule that the
-[roadmap](2026-10-16-pelt-serialization-roadmap.md)'s item 1 calls for, chosen outside the serialization plans, to meet
-the [byte-identity plan](2026-10-15-pelt-byte-identity.md)'s decision 14 for Decimals. Related: that plan's
-[section 5](2026-10-15-pelt-byte-identity.md#5-other-details-a-specification-has-to-pin-down) and
+of names (section 9, item 6). On 2026-12-14, the byte-identity plan's decision 11 was made, by which the serializable
+form keeps numerals as written, and what this document says of that decision was updated. The proposal offers the rule
+that the [roadmap](2026-10-16-pelt-serialization-roadmap.md)'s item 1 calls for, chosen outside the serialization
+plans, to meet the [byte-identity plan](2026-10-15-pelt-byte-identity.md)'s decision 14 for Decimals. Related: that
+plan's [section 5](2026-10-15-pelt-byte-identity.md#5-other-details-a-specification-has-to-pin-down) and
 [F3](2026-10-15-pelt-byte-identity.md#f3-graph-to-content-rules-for-a-second-compiler), and the draft specification,
 `docs/reference/pelt-format.md`, sections 5.1 and 5.3.
 
@@ -221,9 +222,8 @@ the specification bounds magnitudes, within that limit, as well as scales, which
 does. Of the two needs that byte identity's section 5 states, the rule leaves no negative scale, and it renames
 nothing, so it needs no scan and can come at once, before or after Phase 3's corpus.
 
-**It needs the recommended option of byte identity's decision 11,** under which the serializable form keeps numerals
-as written. Then `7.5d` and `7.50d`, different Decimals under this rule, have different forms. Under decision 11's
-alternative, which compares numeric values, they would have equal forms although their graphs differ.
+**It relies on byte identity's decision 11,** by which the serializable form keeps numerals as written. So `7.5d` and
+`7.50d`, different Decimals under this rule, have different forms.
 
 **Beyond the compiled graph,** the same factory makes the interpreted engine's Decimals at run time: for example
 `parseDecimal` (through `ParsePrimitive.java:55`), `round` given a negative scale (`RoundWithScale.java:58`), and values
@@ -302,8 +302,7 @@ classes, whose code for it has not changed since PELT serialization was added, o
   fail or misread, and this encoding makes it fail.
 - **The serializable form gains a new kind of value, a Decimal with an exponent,** rather than an exponent in the
   decimal numeral that Floats share. It grows as the specification's section 5.3 provides for additions: every
-  existing file means its absence, and the digest and text encodings, both still proposals, give it a new tag and a
-  new key.
+  existing file means its absence, and the digest and text encodings give it a new tag and a new key.
 
 **Writers and earlier readers.** No version is added, so writers keep the versions they write now, and only an
 element that holds a Decimal of negative scale uses the new encoding. Every file without one stays byte for byte as
@@ -317,13 +316,9 @@ proposes would serve: they let a later addition that readers must know up front 
 records uses a metadata version that earlier readers reject. Without them, it takes a metadata version written for
 those modules only.
 
-**It needs the recommended option of byte identity's decision 11,** as 3.1 does. That option keeps numerals as written
-in the serializable form, and it would keep a Decimal with an exponent as written too: its sign and its two digit
-strings. Under the alternative, which compares numeric values, `1.5e3d` and `1.50e3d`, named `15E2` and `150E1`, would
-have equal forms although their graphs differ, as `7.5d` and `7.50d` would. The alternative also has every encoder write
-canonical digit strings, so files could hold each number in only one way, and of Decimals that are the same number, at
-most one would read back as itself. Only 3.3, in which a Decimal is a number, meets decision 14 under the alternative.
-So choosing 3.2 or 3.1 also decides decision 11 for its recommended option.
+**It relies on byte identity's decision 11,** as 3.1 does. By that decision, the serializable form keeps a Decimal with
+an exponent as written too, by its sign and its two digit strings. So `1.5e3d` and `1.50e3d`, named `15E2` and `150E1`,
+have different forms, as `7.5d` and `7.50d` do.
 
 **What else writes or reads names.** Every user of a Decimal's name sees the exponent:
 
@@ -465,7 +460,6 @@ can follow the other later, at the cost of renaming those Decimals.
 | Decimals renamed | none | those of negative scale, none in sources checked | those whose names end in a zero after the point (in the second, Float-like form, other than a lone `.0`), and in that form every whole one |
 | Files changed | none | those that hold a renamed Decimal | those that hold a renamed Decimal |
 | Format | unchanged | one encoding added to element version 1, and so to version 2; a new kind of value in the form; perhaps a mark in manifests | unchanged |
-| Byte identity's decision 11 | the recommended option | the recommended option | either option |
 | Scan of existing models | none | to learn which elements earlier readers would reject | before renaming |
 | Bounds to state | the scale's upper bound, and magnitude, within `BigInteger`'s range | the scale's upper bound, and a lower one no lower than -2,147,483,647 | as 3.1 |
 | Types in section 2.1 that hold its scales, within their bounds | all | `BigDecimal`, Python, IEEE 754, `bigdecimal` | all |
@@ -635,9 +629,6 @@ Under 3.2:
   modules that use the encoding. The specification's statement that `0x80` never begins a digit string in a
   conforming file (its section 3.3) gains this exception, and its note in section 5.1 would no longer hold for
   Decimals.
-- **Byte identity, decision 11.** The rule decides it for its recommended option, which keeps a Decimal with an exponent
-  as written, as it keeps numerals (section 3.2). Phase 1 and the fix to Float and Decimal values that it relies on,
-  which wait for that decision, can then start.
 - **The roadmap.** The Decimal bullet of its item 1 is settled once a rule is chosen. The encoding comes with its
   specification and a corpus entry, as the roadmap's shared rule 3 asks of new versions, and the mark falls under
   its shared rules 1 and 5.
@@ -650,8 +641,6 @@ Under 3.1 instead:
   becomes a code fix with tests that can come at once.
 - **Byte identity, F3 and Phase 6.** Sections 3.1 and 6, with the bounds of section 9, item 3, are the rules for the
   names of Float and Decimal instances that a second compiler must follow.
-- **Byte identity, decision 11.** The rule decides it for its recommended option (section 3.1), so Phase 1 and the fix
-  to Float and Decimal values can then start, as under 3.2.
 - **The roadmap, item 1.** Its Decimal bullet is settled once a rule is chosen.
 - **The specification** says nothing about naming until its later revision on rules for compilers, which would state
   sections 3.1 and 6 and the bounds. Its note on what Java's compiler writes (section 5.1) stays true: no exponent,
@@ -671,8 +660,8 @@ If section 7's exponents are adopted too, under either rule:
 
 ## 9. Open points
 
-1. **Which rule:** 3.2 (recommended), 3.1, or 3.3. Choosing 3.2 or 3.1 also decides byte identity's decision 11 for its
-   recommended option, and 3.3 leaves that decision open (section 3.2).
+1. **Which rule:** 3.2 (recommended), 3.1, or 3.3. Byte identity's decision 11 serves all three, since the serializable
+   form keeps whatever numeral names a value.
 2. **Numerals that are not canonical in files.** The specification lets a file hold any numeral, and Java's loader
    builds the canonical value from it (`007.50` loads as `7.50`), so such a file does not survive a round trip from
    file to graph to file. Decision 14 concerns the round trip from graph to file to graph, which holds. Recommended:

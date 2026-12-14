@@ -1,6 +1,6 @@
 # PELT serialization plans: roadmap
 
-Status: 2026-10-16, last updated 2026-12-11.
+Status: 2026-10-16, last updated 2026-12-14.
 
 Three plans change PELT serialization. A fourth document sets out options for handling strings across platforms
 and languages: some of its decisions become rules in the byte-identity specification, and the rest reach beyond
@@ -113,11 +113,11 @@ in element paths and module names, and metadata V1 rejects a manifest with depen
      serialization), the UTF-16 orders in existing versions (9), and ASCII path segments in path provider V1 (10).
      A draft, `docs/reference/pelt-format.md`, was written the same day, and reviews have corrected it since.
      Byte identity's decisions 10, 11, and 13, on the digest encoding, on Float and Decimal in the serializable
-     form, and on the text encoding, remain, and the draft proposes answers for them;
+     form, and on the text encoding, were made on 2026-12-14, each as the draft proposed;
    - the fixes for the bugs in the reference ID parser that the draft's first review found, which reject no ID that a
      writer wrote (byte identity's Phase 0), one per bug. Of the departures that the draft lists (its section 12),
-     every one whose fix changes no file and adds no error is fixed but the one for Float and Decimal values, which
-     waits for byte identity's decision 11 (its Phase 1);
+     every one whose fix changes no file and adds no error is fixed but the one for Float and Decimal values, whose
+     fix can come now that byte identity's decision 11 is made (its Phase 1);
    - the strings document's remaining hazard fixes (its section 8), one per bug, beginning with two checks that
      keep legend-pure's fixes from being undone: the build rule against default-charset calls (its item 1), and
      test runs under another charset and another locale (its item 8); and its scans of existing models;
@@ -126,8 +126,9 @@ in element paths and module names, and metadata V1 rejects a manifest with depen
      writes, so that files read back with nothing lost, and today a Decimal with a negative scale, such as `1e3d`,
      does not. Byte identity applies the rule in its Phase 2, after a scan of the files it changes if it renames
      Decimals, and before its Phase 3's corpus records Decimal names.
-2. **Next:** byte identity's Phases 1 to 3, once its decision 11 is made; the compiler fixes that its Phase 2
-   calls for, in a plan of their own; and the versions plan's Phase 2 once the specification is merged.
+2. **Next:** byte identity's Phases 1 to 3, the first of which can start, now that the plan's decision 11 is made;
+   the compiler fixes that its Phase 2 calls for, in a plan of their own; and the versions plan's Phase 2 once the
+   specification is merged.
 3. **Then:** the consistency checks, with Phases 1 and 2 in one release, once byte identity's Phase 3, the
    compiler fixes that its Phase 2 calls for, and the versions plan's Phase 2 are done.
    Meanwhile, the rest of byte identity's Phase 5, which adopted the canonical encoder: its corpus files and its
