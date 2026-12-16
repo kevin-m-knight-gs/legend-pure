@@ -85,7 +85,7 @@ Nothing above the extensions knows about compression, and this plan keeps it tha
 | String index order | `StringWriterV3.java:308`: sort by `String.length()`, then `String.compareTo` | Deterministic, but both are defined on UTF-16 code units. Sorting by UTF-8 bytes or code points, the natural order in Rust and C, differs for supplementary characters. Lengths differ too: in UTF-8 bytes for all non-ASCII text, and in code points for supplementary characters. |
 | String decomposition | `StringWriterV3.processStrings` splits source paths, import groups, dotted names, package paths, and bracketed strings | A deterministic function of each string, with ASCII delimiters. |
 | Module metadata ordering | Sorted by path, name, or ID with `String.compareTo` (`ModuleManifest.java:479`, `ModuleExternalReferenceMetadata.java:177`, `ElementBackReferenceMetadata.java:290`, `ModuleFunctionNameMetadata.java:175`, `ModuleSourceMetadata.java:380`) | Deterministic, with the same UTF-16 caveat. |
-| Node order in an element | Breadth-first from the element, properties sorted by name (`SerializerV1.java:574`), values in graph order | Deterministic for a given graph. Back-reference properties, the only ones whose order depends on processing order, are kept out of the element or written sorted (`SerializerV1.java:186` and `:255`). |
+| Node order in an element | Breadth-first from the element, properties sorted by name (`SerializerV1.java:598`), values in graph order | Deterministic for a given graph. Back-reference properties, the only ones whose order depends on processing order, are kept out of the element or written sorted (`SerializerV1.java:186` and `:258`). |
 | Numbers | Float and Decimal as digit strings from the instance name (`BaseV1.java:175`); Integer as a minimum-width long, or a digit string for BigInteger (`BaseV1.java:219`) | Deterministic. No binary floating-point formatting is involved. |
 | Element file names | Element path, with each segment truncated past 126 UTF-16 units, extension included, and given a base-32 hash suffix (`FilePathProviderExtensionV1.java:39`) | Deterministic. The hash uses path provider V1's own copy of Eclipse Collections' `SpreadFunctions.longSpreadOne` (`FilePathProviderExtensionV1.java:127`), since [#1414], so it cannot change with Eclipse Collections; a specification must reproduce it exactly (see [section 5](#5-other-details-a-specification-has-to-pin-down)). |
 
@@ -155,7 +155,7 @@ digesting, and projecting it are uses of the same form, not other forms. Most of
 
 The write side is the gap. `SerializerV1` computes the same form from the graph, but only on its way to bytes: it
 keeps a list of instances and their internal IDs, and reads each value from the graph as it writes it
-(`SerializerV1.java:65` and `:247`). Phase 2 separates the two. A *generator*, which belongs to no version,
+(`SerializerV1.java:65` and `:250`). Phase 2 separates the two. A *generator*, which belongs to no version,
 computes an element's serializable form from the compiled graph and a reference ID provider, by F3's rules. Each
 element extension then encodes a serializable form and decodes one, as the module metadata extensions already do.
 Serializing is generating and encoding, and deserializing is decoding:
@@ -176,7 +176,8 @@ Serializing is generating and encoding, and deserializing is decoding:
 - **The serializable form keeps everything that any encoding keeps,** or files that differ would decode to equal
   serializable forms. Section 5 lists the values for which today's classes fall short.
 - **An encoder rejects a serializable form that its version cannot represent.** It never drops any part of it.
-  Metadata V1 dropped dependencies until [#1419].
+  Metadata V1 dropped dependencies until [#1419], and until [#1421], the element versions would have dropped the
+  source ID of an instance from a source other than the element's.
 - **For files written with the same versions, serializable forms are equal exactly when uncompressed counterparts
   are** (F2). Phase 2's round-trip tests check this.
 
@@ -200,7 +201,7 @@ Versions of the form itself would need parallel classes and converters between t
 versions already do.
 
 **Back references from other elements, alongside the form.** Back references among an element's own instances are
-part of its serializable form, since its file holds them (sorted by internal ID, `SerializerV1.java:255`). Back
+part of its serializable form, since its file holds them (sorted by internal ID, `SerializerV1.java:258`). Back
 references from other elements are not: the back-reference files that the referring elements' modules write hold
 them, and they are never serialized with the element. Comparisons can pair a serializable form with them:
 
@@ -337,10 +338,11 @@ Apart from back-reference properties, the compiled graph must be a function of t
 
 **Generation rules,** from graph to serializable form:
 
-- **Element membership.** `SerializerV1.isExternal` (`SerializerV1.java:595`) treats an instance as part of an
+- **Element membership.** `SerializerV1.isExternal` (`SerializerV1.java:619`) treats an instance as part of an
   element when the element's source information subsumes the instance's. An instance without source information
-  is part of the element unless it is a package (`SerializerV1.java:603`), and a reference usage is part of it
-  when its owner is (`SerializerV1.java:183`).
+  is part of the element unless it is a package (`SerializerV1.java:627`), and a reference usage is part of it
+  when its owner is (`SerializerV1.java:183`). The source information of a reference usage, if it has any, must be
+  in the element's source, since an element file holds one source ID. Any other has been an error since [#1421].
 - **Ordering.** Breadth-first node order, property order, and the sort order of internally held back-reference
   values.
 - **Back-reference properties.** Which properties are back-references
@@ -767,7 +769,7 @@ serializable forms. It comes in Phase 6.
 
 Exit: someone can write a decoder, an encoder, and the content digest from the document alone. Phase 6 tests that.
 
-**Status (2026-12-14):** drafted on 2026-11-20, on branch `serialization/pelt_format`, with the strings document's
+**Status (2026-12-15):** drafted on 2026-11-20, on branch `serialization/pelt_format`, with the strings document's
 decisions 1 (for serialization), 9, and 10, and decision 6. Its digest encoding, its rule that Float and Decimal
 numerals compare as written, and its text encoding were proposals until 2026-12-14, when decisions 10, 11, and 13
 adopted them. Two reviews, on 2026-11-21, corrected it, and a third, on 2026-11-22, corrected it and added test
@@ -778,8 +780,9 @@ section 6.3 now requires the encoder's stream. On 2026-12-10, after [#1413], its
 JDK's zlib, was marked fixed, and after [#1415], its departure 1, unpaired surrogates written as `?`. On 2026-12-11,
 after [#1416], its departure 2, strings such as `x[']` on which the string index writer failed, was marked fixed, and
 after [#1417], [#1418], and [#1419], so were its departures 10, 7, and 4: back reference source types left out of the
-string index, names outside ASCII written as file names, and dependencies that metadata version 1 dropped. It stands
-on its own and cites no plan, since the plans may never be merged.
+string index, names outside ASCII written as file names, and dependencies that metadata version 1 dropped. On
+2026-12-15, after [#1421], so was its departure 5, the source IDs of instances, which element version 1 did not
+check. It stands on its own and cites no plan, since the plans may never be merged.
 
 - **Checked against the files.** A reader and writer written in Python from the draft alone decoded every element
   and module metadata file of the 5.112.1 platform and pure jars and of 142 legend-engine jars at 5.3.1-SNAPSHOT,
@@ -800,9 +803,10 @@ on its own and cites no plan, since the plans may never be merged.
   made (Phase 1); the others, which change files or add errors, wait for a scan of existing models. [#1408] fixed
   item 3, the big integer encoding of Integer literals whose values fit in a `long` (section 5); [#1415] fixed
   item 1 after its scan, so writers reject unpaired surrogates instead of writing `?`; [#1416] and [#1417] fixed
-  items 2 and 10, changing no file; and [#1418] and [#1419] fixed items 7 and 4 after their scans, so writers
-  reject names outside ASCII in element paths and module names, and metadata V1 rejects a manifest with
-  dependencies instead of dropping them.
+  items 2 and 10, changing no file; and [#1418], [#1419], and [#1421] fixed items 7, 4, and 5 after their scans,
+  so writers reject names outside ASCII in element paths and module names, metadata V1 rejects a manifest with
+  dependencies instead of dropping them, and the element versions reject an instance whose source information is
+  in a source other than the element's.
 - **The reference ID parser.** `GraphPath.parse`, which reads reference IDs (`ReferenceIdResolverV1.java:55`),
   accepts more than the syntax (the draft's section 9.3). Some of that is by design and can stay: whitespace and
   `.p[name='k']`, which its tests pin (`TestGraphPath.java:818` to `:868`), `::` for the root package
@@ -1095,6 +1099,11 @@ critical path for the invariant.
 - **Rejecting dependencies in metadata V1** ([#1419]) changes no file. V1 writes every manifest that it can hold
   as before, and nothing outside tests writes it. The files that legend-pure 5.63.0, which predates dependencies,
   wrote with it read as before, and V1 writes each back with the same bytes.
+- **Rejecting instances from other sources** ([#1421]) changes no file. Only a reference usage could be such an
+  instance, since it is part of an element whenever its owner is (F3), and legend-pure gives a reference usage no
+  source information, or that of the reference as written, which is inside its owner. Files cannot show the source
+  of an instance, but one from another source would almost always lie outside the element's lines and columns, and
+  a scan of the PELT files in the Legend jars of a local Maven repository found no instance that does.
 - **If a Phase 2 fix changes an uncompressed format,** it gets a new version through the existing extension
   mechanism, and readers keep the old version.
 - **Builds** place no new requirement on dependencies, under any option.
@@ -1208,3 +1217,4 @@ critical path for the invariant.
 [#1417]: https://github.com/finos/legend-pure/pull/1417
 [#1418]: https://github.com/finos/legend-pure/pull/1418
 [#1419]: https://github.com/finos/legend-pure/pull/1419
+[#1421]: https://github.com/finos/legend-pure/pull/1421
