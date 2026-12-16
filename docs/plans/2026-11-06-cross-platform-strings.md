@@ -58,7 +58,7 @@ references in sections 1.3 and 1.4 are to `598375053`. Statements updated on 202
 were checked at legend-pure `b17d33644`, by reading the change and scanning the sources. Statements updated on
 2026-12-10, after [#1414] was merged, were checked at legend-pure `83946c6a1`, by reading the code, and those
 updated after [#1415] was merged, with the line references outside sections 1.3 and 1.4 that it moved, at
-`7566aec6b`.
+`7566aec6b`. The reference to `SerializerV1` in section 1.6 is to `a7a6fe085`.
 
 ## Terms
 
@@ -230,7 +230,7 @@ character, so nothing reports it.
 | String bytes | UTF-8 (`StringWriterV3.java:135`, `AbstractBinaryReaderWriter.java:56`). An unpaired surrogate was written as `?` (0x3F) without an error (verified) until [#1415]. Since then, element version 1 rejects a String value or instance name that holds one, saying where it is, and every string index version rejects any string that holds one. Readers decode leniently: malformed UTF-8 becomes U+FFFD. |
 | Length prefixes | UTF-8 byte counts, in the string index and in m4's `writeString`. |
 | String index order | UTF-16 length, then UTF-16 code unit order (`StringWriterV3.java:308`). |
-| Other orders | Module metadata (`String.compareTo`, at the five sites that the byte-identity plan lists in its section 1.1), node properties by name (`SerializerV1.java:574`), and candidate paths in reference ID generation, by UTF-16 length and then code unit order (`ReferenceIdGenerator.java:412`). The last is a generation rule: it decides content, not only its encoding. |
+| Other orders | Module metadata (`String.compareTo`, at the five sites that the byte-identity plan lists in its section 1.1), node properties by name (`SerializerV1.java:598`), and candidate paths in reference ID generation, by UTF-16 length and then code unit order (`ReferenceIdGenerator.java:412`). The last is a generation rule: it decides content, not only its encoding. |
 | Reference ID text | Keys are escaped by `StringEscape.escape` (`GraphPath.java:871`). It puts a backslash before `'` and `\`, writes `\b`, `\t`, `\n`, `\f`, and `\r` for those five control characters, and writes every other code unit outside U+0020 to U+007F as a backslash-u escape with four uppercase hex digits (`StringEscape.java:150` to `:156`). Keys are ASCII, with UTF-16 escapes, so IDs are ASCII whenever their property names are, as the metamodel's own are; a property declared with a quoted name can put other text in an ID (`pelt-format.md`, section 12, item 9). legend-pure's own code has done the work since [#1402]; a third-party library did before (6.4). |
 | Source information | Six integers per node, in the unit of whichever parser produced them. No unit is recorded. |
 | File names | Each path segment, extension included, is limited to 126 UTF-16 code units, to fit 255 bytes of UTF-16 (`FilePathProviderExtensionV1.java:39`, since [#1414]). The overflow hash runs over code points (`FilePathProviderExtensionV1.java:116`). Linux file systems such as ext4 limit a name to 255 bytes, which 126 characters from U+0800 to U+FFFF exceed in UTF-8 (378 bytes). This cannot happen today, since legend-pure's grammar allows only ASCII element names. Section 6.5 has options for names outside ASCII. |
