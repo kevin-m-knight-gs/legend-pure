@@ -103,9 +103,11 @@ hash of its own, so file names no longer depend on the version of Eclipse Collec
 the fix for departure 1, which adds an error, after its scan found no model that it breaks ([#1415]): PELT writers
 reject unpaired surrogates, which they used to write as `?`. So are the fixes for departures 2 and 10, which changed
 no file ([#1416], [#1417]): the string index writer no longer fails on strings such as `x[']`, and element V1 gives
-the string index the source types of back reference properties. So are the fixes for departures 7 and 4, which add
-errors, after their scans found no model that they break ([#1418], [#1419]): PELT writers reject names outside ASCII
-in element paths and module names, and metadata V1 rejects a manifest with dependencies, which it used to drop.
+the string index the source types of back reference properties. So are the fixes for departures 7, 4, and 5, which
+add errors, after their scans found no model that they break ([#1418], [#1419], [#1421]): PELT writers reject names
+outside ASCII in element paths and module names, metadata V1 rejects a manifest with dependencies, which it used to
+drop, and the element versions reject an instance whose source information is in a source other than the element's,
+the only one whose ID an element file holds.
 
 1. **Now, in parallel:**
    - byte identity's Phase 0, the specification of the serializable form and the encoding, with the strings
@@ -154,3 +156,4 @@ in element paths and module names, and metadata V1 rejects a manifest with depen
 [#1417]: https://github.com/finos/legend-pure/pull/1417
 [#1418]: https://github.com/finos/legend-pure/pull/1418
 [#1419]: https://github.com/finos/legend-pure/pull/1419
+[#1421]: https://github.com/finos/legend-pure/pull/1421
