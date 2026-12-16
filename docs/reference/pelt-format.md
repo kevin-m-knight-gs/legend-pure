@@ -1,6 +1,6 @@
 # PELT format
 
-Status: draft, 2026-12-14. This document describes the PELT files that legend-pure writes and reads at `a67907c83`,
+Status: draft, 2026-12-15. This document describes the PELT files that legend-pure writes and reads at `a67907c83`,
 except that it specifies how to compress them (section 14), which legend-pure has done only since `63e43da17`
 (section 12, item 11).
 Three rules in it were decided on 2026-11-20: strings in files are well-formed UTF-8 (section 2.1), existing
@@ -867,13 +867,14 @@ A back reference is an object with one key, its kind: `application`, `modelEleme
 
 ## 12. Departures of the Java implementation
 
-Each of these is a bug in legend-pure at `a67907c83`; items 1, 2, 3, 4, 7, 10, and 11 have since been fixed, at
-`7566aec6b`, `56d51bc3b`, `fcb71386c`, `7153792d8`, `174134d45`, `13ae6f7bf`, and `63e43da17`. A fix that changes no
-file and adds no error can be made at once, as the fixes for items 2 and 10 were and the fix for item 8 can be. A fix
-that changes files written today, as the fix for item 6 does where a file holds such a tie, comes after a scan of
-existing models shows which it affects, and so does one that adds an error, as the fixes for items 1, 4, and 7 did and
-the fixes for items 5 and 9 do. The fix for item 11 changed every compressed file, but only in its deflate stream, so
-it changed no form and no uncompressed counterpart, every reader reads the new files, and it needed no scan.
+Each of these is a bug in legend-pure at `a67907c83`; items 1, 2, 3, 4, 5, 7, 10, and 11 have since been fixed, at
+`7566aec6b`, `56d51bc3b`, `fcb71386c`, `7153792d8`, `a7a6fe085`, `174134d45`, `13ae6f7bf`, and `63e43da17`. A fix
+that changes no file and adds no error can be made at once, as the fixes for items 2 and 10 were and the fix for
+item 8 can be. A fix that changes files written today, as the fix for item 6 does where a file holds such a tie, comes
+after a scan of existing models shows which it affects, and so does one that adds an error, as the fixes for items 1,
+4, 5, and 7 did and the fix for item 9 does. The fix for item 11 changed every compressed file, but only in its
+deflate stream, so it changed no form and no uncompressed counterpart, every reader reads the new files, and it
+needed no scan.
 
 1. **Unpaired surrogates** are written as `?` (`0x3F`), without an error, since `String.getBytes` replaces them
    (`StringWriterV3.java:134`). Section 2.1 requires an error. Fixed at `7566aec6b`, after which element version 1
@@ -897,7 +898,8 @@ it changed no form and no uncompressed counterpart, every reader reads the new f
    when the element's source information contains it, which requires the same source ID (`SerializerV1.java:573`),
    with one exception: a reference usage belongs to the element when its owner does (`SerializerV1.java:177`).
    legend-pure gives a reference usage no source information, or that of the place where the reference is written,
-   in its owner's source.
+   in its owner's source. Fixed at `a7a6fe085`, after which element version 1 rejects an element that has an instance
+   with source information in another source.
 6. **Reference usages that tie** on owner, property name, and offset keep the order in which they were added, since
    the comparison ignores their source information (`BackReference.java:503`). Section 5.2 orders them by source
    information. And since duplicates are removed only when they are next to each other (`ListHelper.java:116`,
