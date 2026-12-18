@@ -769,7 +769,7 @@ serializable forms. It comes in Phase 6.
 
 Exit: someone can write a decoder, an encoder, and the content digest from the document alone. Phase 6 tests that.
 
-**Status (2026-12-15):** drafted on 2026-11-20, on branch `serialization/pelt_format`, with the strings document's
+**Status (2026-12-18):** drafted on 2026-11-20, on branch `serialization/pelt_format`, with the strings document's
 decisions 1 (for serialization), 9, and 10, and decision 6. Its digest encoding, its rule that Float and Decimal
 numerals compare as written, and its text encoding were proposals until 2026-12-14, when decisions 10, 11, and 13
 adopted them. Two reviews, on 2026-11-21, corrected it, and a third, on 2026-11-22, corrected it and added test
@@ -782,7 +782,10 @@ after [#1416], its departure 2, strings such as `x[']` on which the string index
 after [#1417], [#1418], and [#1419], so were its departures 10, 7, and 4: back reference source types left out of the
 string index, names outside ASCII written as file names, and dependencies that metadata version 1 dropped. On
 2026-12-15, after [#1421], so was its departure 5, the source IDs of instances, which element version 1 did not
-check. It stands on its own and cites no plan, since the plans may never be merged.
+check. On 2026-12-18, after [#1420] and [#1422], so were its departures 6 and 9: reference usages that tie, which kept
+the order in which they were added, and property names that the syntax of reference IDs does not allow. Only its
+departure 8, on the Java classes for Float, Decimal, and Integer values, is left. It stands on its own and cites no
+plan, since the plans may never be merged.
 
 - **Checked against the files.** A reader and writer written in Python from the draft alone decoded every element
   and module metadata file of the 5.112.1 platform and pure jars and of 142 legend-engine jars at 5.3.1-SNAPSHOT,
@@ -799,14 +802,18 @@ check. It stands on its own and cites no plan, since the plans may never be merg
   against Java in the same way, and against a second reader and writer written from the draft alone.
 - **Departures.** The draft's section 12 lists where the Java implementation departs from it, each a bug: for
   example, the string index writer failed on strings such as `x[']`. The fixes that change no file and add no error
-  can come at once, one per bug, and so can the one for Float and Decimal values (item 8), now that decision 11 is
-  made (Phase 1); the others, which change files or add errors, wait for a scan of existing models. [#1408] fixed
+  could come at once, one per bug, and the others waited for a scan of existing models. All are done but the one for
+  Float, Decimal, and Integer values (item 8), which changes no file and adds no error, and can come now that
+  decision 11 is made (Phase 1). [#1408] fixed
   item 3, the big integer encoding of Integer literals whose values fit in a `long` (section 5); [#1415] fixed
   item 1 after its scan, so writers reject unpaired surrogates instead of writing `?`; [#1416] and [#1417] fixed
   items 2 and 10, changing no file; and [#1418], [#1419], and [#1421] fixed items 7, 4, and 5 after their scans,
   so writers reject names outside ASCII in element paths and module names, metadata V1 rejects a manifest with
   dependencies instead of dropping them, and the element versions reject an instance whose source information is
-  in a source other than the element's.
+  in a source other than the element's. [#1420] fixed item 6 after its scan, so reference usages that tie on owner,
+  property name, and offset sort by their source information, and no duplicates remain. [#1422] fixed item 9 after
+  its scan, so the M3 parser rejects a quoted property name, or `::`, where a class or an association declares a
+  property.
 - **The reference ID parser.** `GraphPath.parse`, which reads reference IDs (`ReferenceIdResolverV1.java:55`),
   accepts more than the syntax (the draft's section 9.3). Some of that is by design and can stay: whitespace and
   `.p[name='k']`, which its tests pin (`TestGraphPath.java:818` to `:868`), `::` for the root package
@@ -834,9 +841,9 @@ check. It stands on its own and cites no plan, since the plans may never be merg
 
 Phase 2 compares builds with these tools, so they come first. They rely on the value fixes in the serializable
 form (section 5): integers compare by value, and Float and Decimal values compare by sign and digit strings
-(decision 11). So does Phase 2's encoder. The value fixes change no file and add no error, so they come at once,
-with the other such fixes (Phase 0). The one for Float and Decimal waited for decision 11, and this phase with it,
-so since that decision was made, on 2026-12-14, both can start.
+(decision 11). So does Phase 2's encoder. The value fixes change no file and add no error, so they come at once. They
+are the only departure that the Phase 0 draft still lists as a bug to fix (its item 8). The one for Float and Decimal
+waited for decision 11, and this phase with it, so since that decision was made, on 2026-12-14, both can start.
 
 - **Rename `DeserializedConcreteElement` to `SerializableConcreteElement`,** first, so that these tools are
   written against the new name (see section 8). Its javadoc says that it is the form an element is serialized in,
@@ -1104,6 +1111,13 @@ critical path for the invariant.
   source information, or that of the reference as written, which is inside its owner. Files cannot show the source
   of an instance, but one from another source would almost always lie outside the element's lines and columns, and
   a scan of the PELT files in the Legend jars of a local Maven repository found no instance that does.
+- **Ordering reference usages that tie** ([#1420]) can change only an element back reference file that holds such a
+  tie in another order, or a duplicate that a tie kept. The same scan found 7,854 such ties, all already in the new
+  order, and no such duplicate. Readers read both orders.
+- **Rejecting quoted property names** ([#1422]) changes no file of a model that still compiles. Pure code that
+  declares a quoted property name, or one named `::`, in a class or an association no longer compiles. The code that
+  this parser reads in legend-pure, legend-engine, legend-sdlc, and legend-shared declares none, apart from the
+  legend-pure tests that did. Readers are unchanged, so any existing file that holds such a name reads as before.
 - **If a Phase 2 fix changes an uncompressed format,** it gets a new version through the existing extension
   mechanism, and readers keep the old version.
 - **Builds** place no new requirement on dependencies, under any option.
@@ -1217,4 +1231,6 @@ critical path for the invariant.
 [#1417]: https://github.com/finos/legend-pure/pull/1417
 [#1418]: https://github.com/finos/legend-pure/pull/1418
 [#1419]: https://github.com/finos/legend-pure/pull/1419
+[#1420]: https://github.com/finos/legend-pure/pull/1420
 [#1421]: https://github.com/finos/legend-pure/pull/1421
+[#1422]: https://github.com/finos/legend-pure/pull/1422

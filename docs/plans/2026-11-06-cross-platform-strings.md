@@ -14,7 +14,8 @@ ASCII. On 2026-12-01, sections 3 and 6.4 noted that `StringEscape` also writes t
 text since [#1410]. On 2026-12-10, sections 1.6, 6.4, and 6.5 noted that path provider V1 has named its files with
 a `FilePathFormatter` and a copy of the hash of its own since [#1414], and sections 1.6, 3, 6.2, 9, and 11 noted
 that PELT writers have rejected unpaired surrogates since [#1415]. On 2026-12-11, sections 6.5, 9, and 11, and
-decision 10, noted that they have rejected path segments outside ASCII since [#1418].
+decision 10, noted that they have rejected path segments outside ASCII since [#1418]. On 2026-12-18, sections 1.2,
+1.6, and 9 noted that classes and associations have not been able to declare quoted property names since [#1422].
 Related: [byte-identical PELT files](2026-10-15-pelt-byte-identity.md),
 [PELT consistency checks](2026-10-15-pelt-consistency-checks.md),
 [path provider and reference ID versions](2026-10-16-pelt-path-provider-and-reference-id-versions.md), and the
@@ -58,7 +59,8 @@ references in sections 1.3 and 1.4 are to `598375053`. Statements updated on 202
 were checked at legend-pure `b17d33644`, by reading the change and scanning the sources. Statements updated on
 2026-12-10, after [#1414] was merged, were checked at legend-pure `83946c6a1`, by reading the code, and those
 updated after [#1415] was merged, with the line references outside sections 1.3 and 1.4 that it moved, at
-`7566aec6b`. The reference to `SerializerV1` in section 1.6 is to `a7a6fe085`.
+`7566aec6b`. The reference to `SerializerV1` in section 1.6 is to `a7a6fe085`. Statements updated on 2026-12-18,
+after [#1422] was merged, were checked at `eccb6f4b6`, by reading the change.
 
 ## Terms
 
@@ -139,7 +141,7 @@ Strings are never normalized (to NFC or otherwise), and two strings are equal wh
 | Byte order mark | Kept. The M3 lexer rejects U+FEFF with a token recognition error at 1:1 (verified), so a file saved with a BOM, as some Windows editors do, fails to parse. |
 | Line terminators | The lexers start a new line at LF only, as ANTLR does; CR is whitespace and takes a column. Multi-line literals and documentation treat LF, CRLF, and CR as terminators and normalize them to LF (`MultilineTextLayout.java:50`), and single-line literals cannot contain CR or LF (`M4Fragment.g4:7`). So a CRLF checkout gives the same lines, token columns, and string values as an LF checkout (token positions verified). A lone CR ends a line in a multi-line literal and in editors, but not in line numbers. |
 | Tabs | One column. |
-| Identifiers | legend-pure: ASCII letters, digits, `_`, and `$` (`M4Fragment.g4:27`), except that property and column names may be quoted strings (`M3CoreParser.g4:104` and `:495`). legend-engine: any identifier may be a quoted string (`M3ParserGrammar.g4:8`), including package and element names (`CoreParserGrammar.g4:3`), so element names can hold any text. legend-sdlc: entity paths allow only ASCII letters, digits, `_`, and `$` (`EntityPaths.java`). |
+| Identifiers | legend-pure: ASCII letters, digits, `_`, and `$` (`M4Fragment.g4:27`), except that column names may be quoted strings (`M3CoreParser.g4:495`), and so may a property's name where it is used (`M3CoreParser.g4:104`). Where a class or an association declares a property, the same grammar rule accepts a quoted name, but the parser has rejected it since [#1422]. legend-engine: any identifier may be a quoted string (`M3ParserGrammar.g4:8`), including package and element names (`CoreParserGrammar.g4:3`), so element names can hold any text. legend-sdlc: entity paths allow only ASCII letters, digits, `_`, and `$` (`EntityPaths.java`). |
 | Composed text | legend-engine's grammar composer escapes string literals with `escapeJava` (`PureGrammarComposerUtility.java:123`, and `:106` for double-quoted strings), which writes each non-ASCII character as backslash-u escapes of its UTF-16 code units. Text it composes, including legend-sdlc's `.pure` entity files, is therefore ASCII, except where it writes strings unescaped: `convertString` escapes only when its caller asks, and `renderObject` never does (`PureGrammarComposerUtility.java:200` to `:204`), as for file generation configuration values. |
 | In practice | 162 `.pure` files in legend-pure, and 233 in legend-engine, contain non-ASCII text, mostly punctuation in documentation. No `.pure` file in the four repositories contains a supplementary character, written literally or escaped (verified). |
 | Line endings in git | None of the four repositories has a `.gitattributes` file, so Windows checkouts with `core.autocrlf=true` get CRLF. |
@@ -231,7 +233,7 @@ character, so nothing reports it.
 | Length prefixes | UTF-8 byte counts, in the string index and in m4's `writeString`. |
 | String index order | UTF-16 length, then UTF-16 code unit order (`StringWriterV3.java:308`). |
 | Other orders | Module metadata (`String.compareTo`, at the five sites that the byte-identity plan lists in its section 1.1), node properties by name (`SerializerV1.java:598`), and candidate paths in reference ID generation, by UTF-16 length and then code unit order (`ReferenceIdGenerator.java:412`). The last is a generation rule: it decides content, not only its encoding. |
-| Reference ID text | Keys are escaped by `StringEscape.escape` (`GraphPath.java:871`). It puts a backslash before `'` and `\`, writes `\b`, `\t`, `\n`, `\f`, and `\r` for those five control characters, and writes every other code unit outside U+0020 to U+007F as a backslash-u escape with four uppercase hex digits (`StringEscape.java:150` to `:156`). Keys are ASCII, with UTF-16 escapes, so IDs are ASCII whenever their property names are, as the metamodel's own are; a property declared with a quoted name can put other text in an ID (`pelt-format.md`, section 12, item 9). legend-pure's own code has done the work since [#1402]; a third-party library did before (6.4). |
+| Reference ID text | Keys are escaped by `StringEscape.escape` (`GraphPath.java:871`). It puts a backslash before `'` and `\`, writes `\b`, `\t`, `\n`, `\f`, and `\r` for those five control characters, and writes every other code unit outside U+0020 to U+007F as a backslash-u escape with four uppercase hex digits (`StringEscape.java:150` to `:156`). Keys are ASCII, with UTF-16 escapes, so IDs are ASCII whenever their property names are, as every name that Pure source can declare has been since [#1422]. Until then, a property declared with a quoted name could have put other text in an ID (`pelt-format.md`, section 12, item 9). legend-pure's own code has done the work since [#1402]; a third-party library did before (6.4). |
 | Source information | Six integers per node, in the unit of whichever parser produced them. No unit is recorded. |
 | File names | Each path segment, extension included, is limited to 126 UTF-16 code units, to fit 255 bytes of UTF-16 (`FilePathProviderExtensionV1.java:39`, since [#1414]). The overflow hash runs over code points (`FilePathProviderExtensionV1.java:116`). Linux file systems such as ext4 limit a name to 255 bytes, which 126 characters from U+0800 to U+FFFF exceed in UTF-8 (378 bytes). This cannot happen today, since legend-pure's grammar allows only ASCII element names. Section 6.5 has options for names outside ASCII. |
 
@@ -727,7 +729,7 @@ For the recommended combination. Items marked *now* are the hazards of section 8
 - **Specification:** `pelt-format.md` (the byte-identity plan's Phase 0) states UTF-8 byte lengths, the O1 orders
   with test vectors, the reference ID escapes, and the file-name rules. The rules for compilers (its Phase 6) state
   the coordinate rules of section 4.
-- **Corpus** (its Phase 3): supplementary characters in strings, in quoted property names, and before tokens on the
+- **Corpus** (its Phase 3): supplementary characters in strings, in quoted column names, and before tokens on the
   same line; U+E000 to U+FFFF beside supplementary characters, for order; and sources with CRLF, CR only, and a
   BOM.
 - **Now:** add the build rule and the continuous integration run that keep the default-charset and default-locale
@@ -858,3 +860,4 @@ In one table:
 [#1414]: https://github.com/finos/legend-pure/pull/1414
 [#1415]: https://github.com/finos/legend-pure/pull/1415
 [#1418]: https://github.com/finos/legend-pure/pull/1418
+[#1422]: https://github.com/finos/legend-pure/pull/1422
