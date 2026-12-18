@@ -16,6 +16,8 @@ package org.finos.legend.pure.m3.serialization.compiler.element.v2;
 
 import org.finos.legend.pure.m3.navigation.ProcessorSupport;
 import org.finos.legend.pure.m3.serialization.compiler.CanonicalDeflater;
+import org.finos.legend.pure.m3.serialization.compiler.DeflateEnvelope;
+import org.finos.legend.pure.m3.serialization.compiler.PeltFileType;
 import org.finos.legend.pure.m3.serialization.compiler.element.ConcreteElementSerializerExtension;
 import org.finos.legend.pure.m3.serialization.compiler.element.SerializableConcreteElement;
 import org.finos.legend.pure.m3.serialization.compiler.element.v1.ConcreteElementSerializerV1;
@@ -34,6 +36,9 @@ import java.util.zip.InflaterInputStream;
 
 public class ConcreteElementSerializerV2 implements ConcreteElementSerializerExtension
 {
+    // signature, element version, and reference id version
+    private static final int HEADER_LENGTH = Long.BYTES + Integer.BYTES + Integer.BYTES;
+
     private final ConcreteElementSerializerV1 v1 = new ConcreteElementSerializerV1();
 
     @Override
@@ -67,5 +72,19 @@ public class ConcreteElementSerializerV2 implements ConcreteElementSerializerExt
             // V1 reads a primitive at a time: the buffer saves a call to the inflater for each one
             return this.v1.deserialize(new BufferedInputStream(new InflaterInputStream(stream, inflater)), stringIndexer, referenceIdVersion);
         }
+    }
+
+    /**
+     * Get the uncompressed counterpart of an element file that this version wrote, which is the file that version 1
+     * writes for the same element. This also checks the file's envelope, which {@link #deserialize} does not: the payload
+     * must be exactly one raw deflate stream that ends at the end of the file.
+     *
+     * @param file bytes of an element file of version 2
+     * @return bytes of the corresponding element file of version 1
+     * @throws IllegalArgumentException if this is not an element file of version 2, or if its envelope is not valid
+     */
+    public static byte[] getUncompressedCounterpart(byte[] file)
+    {
+        return DeflateEnvelope.getUncompressedCounterpart(file, type -> type == PeltFileType.ELEMENT, 2, 1, HEADER_LENGTH);
     }
 }

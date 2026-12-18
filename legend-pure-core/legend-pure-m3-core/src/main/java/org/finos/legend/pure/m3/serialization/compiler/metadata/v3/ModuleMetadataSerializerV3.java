@@ -15,6 +15,8 @@
 package org.finos.legend.pure.m3.serialization.compiler.metadata.v3;
 
 import org.finos.legend.pure.m3.serialization.compiler.CanonicalDeflater;
+import org.finos.legend.pure.m3.serialization.compiler.DeflateEnvelope;
+import org.finos.legend.pure.m3.serialization.compiler.PeltFileType;
 import org.finos.legend.pure.m3.serialization.compiler.metadata.ElementBackReferenceMetadata;
 import org.finos.legend.pure.m3.serialization.compiler.metadata.ModuleBackReferenceIndex;
 import org.finos.legend.pure.m3.serialization.compiler.metadata.ModuleExternalReferenceMetadata;
@@ -38,6 +40,9 @@ import java.util.zip.InflaterInputStream;
 
 public class ModuleMetadataSerializerV3 implements ModuleMetadataSerializerExtension
 {
+    // signature and metadata version
+    private static final int HEADER_LENGTH = Long.BYTES + Integer.BYTES;
+
     private final ModuleMetadataSerializerV2 v2 = new ModuleMetadataSerializerV2();
 
     @Override
@@ -116,6 +121,20 @@ public class ModuleMetadataSerializerV3 implements ModuleMetadataSerializerExten
     public ModuleBackReferenceIndex deserializeBackReferenceIndex(InputStream stream, StringIndexer stringIndexer)
     {
         return decompress(stream, s -> this.v2.deserializeBackReferenceIndex(s, stringIndexer));
+    }
+
+    /**
+     * Get the uncompressed counterpart of a module metadata file that this version wrote, which is the file that version 2
+     * writes for the same metadata. This also checks the file's envelope, which deserializing it does not: the payload
+     * must be exactly one raw deflate stream that ends at the end of the file.
+     *
+     * @param file bytes of a module metadata file of version 3, of any type
+     * @return bytes of the corresponding module metadata file of version 2
+     * @throws IllegalArgumentException if this is not a module metadata file of version 3, or if its envelope is not valid
+     */
+    public static byte[] getUncompressedCounterpart(byte[] file)
+    {
+        return DeflateEnvelope.getUncompressedCounterpart(file, type -> type != PeltFileType.ELEMENT, 3, 2, HEADER_LENGTH);
     }
 
     private static void compress(OutputStream stream, Consumer<? super OutputStream> v2Serializer)

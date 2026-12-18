@@ -21,14 +21,17 @@ import org.finos.legend.pure.m3.serialization.compiler.metadata.AbstractTestModu
 import org.finos.legend.pure.m3.serialization.compiler.metadata.ElementBackReferenceMetadata;
 import org.finos.legend.pure.m3.serialization.compiler.metadata.ModuleBackReferenceIndex;
 import org.finos.legend.pure.m3.serialization.compiler.metadata.ModuleMetadata;
+import org.finos.legend.pure.m3.serialization.compiler.metadata.ModuleMetadataSerializer;
 import org.finos.legend.pure.m3.serialization.compiler.metadata.ModuleMetadataSerializerExtension;
 import org.finos.legend.pure.m3.serialization.compiler.metadata.v2.ModuleMetadataSerializerV2;
 import org.finos.legend.pure.m3.serialization.compiler.strings.StringIndexer;
 import org.junit.Assert;
 import org.junit.Test;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
+import java.util.Arrays;
 
 public class TestModuleMetadataSerializerV3 extends AbstractTestModuleMetadataSerializerExtension
 {
@@ -88,6 +91,66 @@ public class TestModuleMetadataSerializerV3 extends AbstractTestModuleMetadataSe
         Assert.assertArrayEquals(description, CanonicalDeflater.deflate(v2Stream.toByteArray()), v3Stream.toByteArray());
     }
 
+    @Test
+    public void testUncompressedCounterparts()
+    {
+        assertUncompressedCounterparts(getEmptyModuleMetadata());
+        assertUncompressedCounterparts(getSimpleModuleWithOneSource());
+        assertUncompressedCounterparts(getSimpleModuleWithMultipleSources());
+        assertUncompressedCounterparts(getSimpleModuleWithDependencies());
+        assertUncompressedCounterparts(getLargeModule());
+    }
+
+    @Test
+    public void testInvalidEnvelope()
+    {
+        ModuleMetadataSerializer serializer = ModuleMetadataSerializer.builder().withLoadedExtensions().build();
+        ModuleMetadata metadata = getSimpleModuleWithOneSource();
+        byte[] v2File = serialize(serializer, metadata.getManifest(), 2, ModuleMetadataSerializer::serializeManifest);
+        byte[] v3File = serialize(serializer, metadata.getManifest(), 3, ModuleMetadataSerializer::serializeManifest);
+
+        // the deserializer does not notice a byte after the payload
+        byte[] extraByte = Arrays.copyOf(v3File, v3File.length + 1);
+        Assert.assertEquals(metadata.getManifest(), serializer.deserializeManifest(new ByteArrayInputStream(extraByte)));
+        assertNoUncompressedCounterpart("Invalid payload: there are bytes after the end of the deflate stream (count 1)", extraByte);
+
+        assertNoUncompressedCounterpart("Invalid payload: it ends before the deflate stream does", Arrays.copyOf(v3File, v3File.length - 1));
+        assertNoUncompressedCounterpart("Invalid file version: expected 3, got 2", v2File);
+    }
+
+    private static void assertUncompressedCounterparts(ModuleMetadata metadata)
+    {
+        String name = metadata.getName();
+        assertUncompressedCounterpart(name + " manifest", metadata.getManifest(), ModuleMetadataSerializer::serializeManifest);
+        assertUncompressedCounterpart(name + " sources", metadata.getSourceMetadata(), ModuleMetadataSerializer::serializeSourceMetadata);
+        assertUncompressedCounterpart(name + " external references", metadata.getExternalReferenceMetadata(), ModuleMetadataSerializer::serializeExternalReferenceMetadata);
+        assertUncompressedCounterpart(name + " function names", metadata.getFunctionNameMetadata(), ModuleMetadataSerializer::serializeFunctionNameMetadata);
+        assertUncompressedCounterpart(name + " back reference index", ModuleBackReferenceIndex.fromBackReferenceMetadata(metadata.getBackReferenceMetadata()), ModuleMetadataSerializer::serializeBackReferenceIndex);
+        for (ElementBackReferenceMetadata backReferences : metadata.getBackReferenceMetadata().getBackReferences())
+        {
+            assertUncompressedCounterpart(name + " back references for " + backReferences.getElementPath(), backReferences, ModuleMetadataSerializer::serializeBackReferenceMetadata);
+        }
+    }
+
+    private static <M> void assertUncompressedCounterpart(String description, M metadata, MetadataFileSerializer<M> fileSerializer)
+    {
+        ModuleMetadataSerializer serializer = ModuleMetadataSerializer.builder().withLoadedExtensions().build();
+        Assert.assertArrayEquals(description, serialize(serializer, metadata, 2, fileSerializer), ModuleMetadataSerializerV3.getUncompressedCounterpart(serialize(serializer, metadata, 3, fileSerializer)));
+    }
+
+    private static void assertNoUncompressedCounterpart(String expectedMessage, byte[] file)
+    {
+        IllegalArgumentException e = Assert.assertThrows(IllegalArgumentException.class, () -> ModuleMetadataSerializerV3.getUncompressedCounterpart(file));
+        Assert.assertEquals(expectedMessage, e.getMessage());
+    }
+
+    private static <M> byte[] serialize(ModuleMetadataSerializer serializer, M metadata, int version, MetadataFileSerializer<M> fileSerializer)
+    {
+        ByteArrayOutputStream stream = new ByteArrayOutputStream();
+        fileSerializer.serialize(serializer, stream, metadata, version);
+        return stream.toByteArray();
+    }
+
     private ModuleMetadata getLargeModule()
     {
         ModuleMetadata.Builder builder = ModuleMetadata.builder("large_module")
@@ -118,5 +181,10 @@ public class TestModuleMetadataSerializerV3 extends AbstractTestModuleMetadataSe
     private interface MetadataSerializer<M>
     {
         void serialize(ModuleMetadataSerializerExtension extension, OutputStream stream, M metadata, StringIndexer stringIndexer);
+    }
+
+    private interface MetadataFileSerializer<M>
+    {
+        void serialize(ModuleMetadataSerializer serializer, OutputStream stream, M metadata, int version);
     }
 }
