@@ -9,8 +9,9 @@ Decimals (section 7), and corrects a bound that held only on JDK 21 and later (s
 of effects downstream, adds what the options do to equality and to PCT on legend-engine's platforms (section 3.2) and to
 agreement with legend-engine's own compiler (section 4), and what section 7's exponents do to the interpreted engine's
 `format` and `toDecimal` and to the values that Floats hold (section 7), with a recommendation for that engine's readers
-of names (section 9, item 6). On 2026-12-14, the byte-identity plan's decision 11 was made, by which the serializable
-form keeps numerals as written, and what this document says of that decision was updated. The proposal offers the rule
+of names (section 9, item 6). On 2026-12-14, the byte-identity plan's decision 11 was made, and on 2026-12-18 it was
+revised: the serializable form holds canonical numerals. What this document says of that decision was updated each
+time, and the revision settled section 9's item 2. The proposal offers the rule
 that the [roadmap](2026-10-16-pelt-serialization-roadmap.md)'s item 1 calls for, chosen outside the serialization
 plans, to meet the [byte-identity plan](2026-10-15-pelt-byte-identity.md)'s decision 14 for Decimals. Related: that
 plan's [section 5](2026-10-15-pelt-byte-identity.md#5-other-details-a-specification-has-to-pin-down) and
@@ -222,8 +223,9 @@ the specification bounds magnitudes, within that limit, as well as scales, which
 does. Of the two needs that byte identity's section 5 states, the rule leaves no negative scale, and it renames
 nothing, so it needs no scan and can come at once, before or after Phase 3's corpus.
 
-**It relies on byte identity's decision 11,** by which the serializable form keeps numerals as written. So `7.5d` and
-`7.50d`, different Decimals under this rule, have different forms.
+**It fits byte identity's decision 11,** by which the serializable form holds canonical numerals. This rule's canonical
+numerals are the ones that the draft specification defines for Decimals (its section 5.1), so `7.5d` and `7.50d`,
+different Decimals under this rule, have different forms.
 
 **Beyond the compiled graph,** the same factory makes the interpreted engine's Decimals at run time: for example
 `parseDecimal` (through `ParsePrimitive.java:55`), `round` given a negative scale (`RoundWithScale.java:58`), and values
@@ -300,9 +302,10 @@ classes, whose code for it has not changed since PELT serialization was added, o
   digit string of one character, or of one character repeated, or as the unpaired last character of one written in
   pairs, so no digit follows it, and `BigDecimal` accepts no exponent across a point. A released reader can only
   fail or misread, and this encoding makes it fail.
-- **The serializable form gains a new kind of value, a Decimal with an exponent,** rather than an exponent in the
-  decimal numeral that Floats share. It grows as the specification's section 5.3 provides for additions: every
-  existing file means its absence, and the digest and text encodings give it a new tag and a new key.
+- **The serializable form gains a new kind of value, a Decimal with an exponent.** The specification defines a
+  Decimal's canonical numeral apart from a Float's (its section 5.1), so Floats are unaffected. The form grows as its
+  section 5.3 provides for additions: every existing file means the exponent's absence, and the digest and text
+  encodings give the new kind of value a new tag and a new key.
 
 **Writers and earlier readers.** No version is added, so writers keep the versions they write now, and only an
 element that holds a Decimal of negative scale uses the new encoding. Every file without one stays byte for byte as
@@ -316,9 +319,9 @@ proposes would serve: they let a later addition that readers must know up front 
 records uses a metadata version that earlier readers reject. Without them, it takes a metadata version written for
 those modules only.
 
-**It relies on byte identity's decision 11,** as 3.1 does. By that decision, the serializable form keeps a Decimal with
-an exponent as written too, by its sign and its two digit strings. So `1.5e3d` and `1.50e3d`, named `15E2` and `150E1`,
-have different forms, as `7.5d` and `7.50d` do.
+**It fits byte identity's decision 11,** as 3.1 does, once the draft specification's definition of a Decimal's canonical
+numeral (its section 5.1) gains the exponent. So `1.5e3d` and `1.50e3d`, named `15E2` and `150E1`, have different forms,
+as `7.5d` and `7.50d` do.
 
 **What else writes or reads names.** Every user of a Decimal's name sees the exponent:
 
@@ -627,8 +630,8 @@ Under 3.2:
 - **Byte identity, Phase 0 or a later revision of the specification.** The encoding added to element version 1, the
   new kind of value in the form, its digest and text encodings, and, if wanted, the mark in the manifests of the
   modules that use the encoding. The specification's statement that `0x80` never begins a digit string in a
-  conforming file (its section 3.3) gains this exception, and its note in section 5.1 would no longer hold for
-  Decimals.
+  conforming file (its section 3.3) gains this exception, and its definition of a Decimal's canonical numeral
+  (section 5.1) gains the exponent.
 - **The roadmap.** The Decimal bullet of its item 1 is settled once a rule is chosen. The encoding comes with its
   specification and a corpus entry, as the roadmap's shared rule 3 asks of new versions, and the mark falls under
   its shared rules 1 and 5.
@@ -643,8 +646,8 @@ Under 3.1 instead:
   names of Float and Decimal instances that a second compiler must follow.
 - **The roadmap, item 1.** Its Decimal bullet is settled once a rule is chosen.
 - **The specification** says nothing about naming until its later revision on rules for compilers, which would state
-  sections 3.1 and 6 and the bounds. Its note on what Java's compiler writes (section 5.1) stays true: no exponent,
-  no leading zeros apart from a single `0` before the point, and no negative zero.
+  sections 3.1 and 6 and the bounds. Its definition of a Decimal's canonical numeral (section 5.1) stays as it is: no
+  exponent, no leading zeros apart from a single `0` before the point, and no negative zero.
 
 If section 7's exponents are adopted too, under either rule:
 
@@ -655,17 +658,17 @@ If section 7's exponents are adopted too, under either rule:
 - **Byte identity, Phase 0 or a later revision of the specification.** The escape for Floats, the mark for negative
   exponents, and the Float with an exponent in the form, with its digest and text encodings. Under 3.1, the Decimal with
   an exponent comes too, and the specification's section 3.3 gains the exception that 3.2 would bring. The
-  specification's note in section 5.1 would no longer hold for Floats, nor, under 3.1, for Decimals.
+  specification's definitions of canonical numerals (section 5.1) would gain exponents beyond K.
 - **The roadmap, item 1.** Its bullet on a rule for Decimal names would cover Float names too.
 
 ## 9. Open points
 
-1. **Which rule:** 3.2 (recommended), 3.1, or 3.3. Byte identity's decision 11 serves all three, since the serializable
-   form keeps whatever numeral names a value.
-2. **Numerals that are not canonical in files.** The specification lets a file hold any numeral, and Java's loader
-   builds the canonical value from it (`007.50` loads as `7.50`), so such a file does not survive a round trip from
-   file to graph to file. Decision 14 concerns the round trip from graph to file to graph, which holds. Recommended:
-   the rules for compilers require canonical numerals, as Java writes, and readers accept any numeral.
+1. **Which rule:** 3.2 (recommended), 3.1, or 3.3. Byte identity's decision 11 serves all three, since each says which
+   numerals are canonical.
+2. **Numerals that are not canonical in files:** settled on 2026-12-18, by the revision of byte identity's decision 11.
+   Only canonical numerals conform, as Java writes, and readers need not check. Java's loader builds the canonical value
+   from any other (`007.50` loads as `7.50`), so such a file does not survive a round trip from file to graph to file.
+   Decision 14 concerns the round trip from graph to file to graph.
 3. **Ranges.** A literal's exponent has no bound in the grammar, and a plain numeral has no exponent. So, without
    section 7's exponents, `1e100000d` is named by a numeral of 100,001 characters under 3.1 and 3.3, as today, and
    `1e-100000d` by one of 100,002 characters under every option (verified). Java's permanent limits, unlike the memory

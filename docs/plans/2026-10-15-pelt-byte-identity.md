@@ -10,6 +10,7 @@ this plan, are the expected way to meet it (section 5). Phase 5 began on 2026-12
 and its encoder and the switch of the compressing extensions to it were merged on 2026-12-10 ([#1413]). The
 encoder's specification is in Phase 0's document. On 2026-12-14, decisions 10, 11, and 13 were made, on the digest
 encoding, on Float and Decimal in the serializable form, and on the text encoding, each as Phase 0's draft has it.
+On 2026-12-18, decision 11 was revised: the serializable form holds canonical numerals, and the draft now says so.
 
 ## Goal
 
@@ -605,23 +606,28 @@ it the three benefits above. Whether they are worth more than today's compressio
   legend-sdlc, or legend-shared escapes an unpaired surrogate, apart from Java unit tests of string tools. The
   platform module serializes with the check in place.
 - **Values in the serializable form.** It keeps everything that an encoding keeps (F0):
-  - **Float and Decimal.** V1 writes a sign and digit strings taken from the instance name (`BaseV1.java:175`),
-    but `Value` holds a `BigDecimal` (`Value.java:318` and `:338`), which loses the sign of a negative zero and
-    any leading zeros. If such numerals occur, files that differ decode to equal serializable forms. Java's names
-    hold neither, since they are plain strings of `BigDecimal` values (below), but other writers' files could.
-    `Value` also errs the other way: it tells apart values that the form writes as one numeral, such as `1e3d`,
-    which is `1E+3` in the graph and `1000` in its file (below). By decision 11, the serializable form keeps the
-    sign and the digit strings, and compares by them, which removes both problems for every writer; the
-    `BigDecimal` stays available. If names gain exponents, the form keeps those as written too.
-  - **Integers** are values, whatever Java type holds them. `Value` compares them by Java type, so an `Integer` 5
-    differs from a `Long` 5, and V1 chooses between its two integer encodings by Java type too (`BaseV1.java:222`).
-    Both are consistent today, because `ModelRepository` and the deserializer choose types the same way. The
-    specification states the rules by value, as other languages need, and `Value` and the encoder follow them. One
-    case departed from the rule by value until [#1408]: `ModelRepository` made an Integer literal of more than 20
-    characters a `BigInteger` even when its value fits in a `long`, as `000000000000000000001` does, and V1 then
-    wrote the big integer encoding. Since [#1408], Integer names are parsed in one place, into the smallest type.
-    The fix changes only files that hold such a literal; the files checked in Phase 0 hold none, and every reader
-    reads both encodings.
+  - **Integers, Floats, and Decimals** are canonical numerals (decision 11). A file holds what the compiler makes of
+    a literal, not its source text: `5` and `00005` are one Integer, `7.5` and `007.50` one Float, and `7.50d` and
+    `007.50d` one Decimal. The draft's section 5.1 defines the canonical numeral of each kind on characters alone, so
+    the definition does not depend on the type that holds a number. Existing files hold no other numeral: a scan of
+    the element files in the Legend jars of a local Maven repository (82,888 distinct files) found none, and no
+    Integer in a wider encoding than its value needs.
+  - **The compiler makes them canonical, and the serializer does not.** Every Integer, Float, and Decimal instance of
+    a compiled graph is created through `ModelRepository`, which packs an Integer into the smallest of `Integer`,
+    `Long`, and `BigInteger` that fits (`ModelRepository.java:601` to `:678`) and canonicalizes a Float
+    (`SimplePrimitiveCoreInstances.java:56`). A Decimal's name is canonical too, though one case breaks decision 14
+    (below). V1 writes what it is given: a Float's or Decimal's digits from its name (`BaseV1.java:175`), and an
+    Integer in the encoding that its Java type selects (`BaseV1.java:222`). It should go on doing only that. If it
+    made a number canonical itself, a file could differ from the graph it was written from, and the compiler bug
+    behind the difference would go unseen.
+  - **`Value` needs no change.** It holds a Float or Decimal in a `BigDecimal` and compares Integers by Java type
+    (`Value.java:318`, `:338`, and `:358`). Different canonical numerals give different `BigDecimal`s (checked on
+    300,000 generated literals of each kind), and the deserializer reads each Integer into the type that the compiler
+    packs it into (verified by a round trip). One kind of existing file could be an exception, and the scan found none:
+    until [#1408], `ModelRepository` made an Integer literal of more than 20 characters a `BigInteger` even when its
+    value fits in a `long`, as `000000000000000000001` does, and V1 wrote the big integer encoding. Such a file does
+    not conform, and its Integer decodes to a `BigInteger`. Every reader still reads it, and loading packs the Integer
+    as the compiler does.
   - **Compile states** are a set of named states. The bitset, which depends on the order of the `CompileState`
     enum, is V1's encoding of that set.
 - **Float and Decimal names.** A file holds each Float and Decimal as its instance's name, and loading builds the
@@ -783,9 +789,10 @@ after [#1417], [#1418], and [#1419], so were its departures 10, 7, and 4: back r
 string index, names outside ASCII written as file names, and dependencies that metadata version 1 dropped. On
 2026-12-15, after [#1421], so was its departure 5, the source IDs of instances, which element version 1 did not
 check. On 2026-12-18, after [#1420] and [#1422], so were its departures 6 and 9: reference usages that tie, which kept
-the order in which they were added, and property names that the syntax of reference IDs does not allow. Only its
-departure 8, on the Java classes for Float, Decimal, and Integer values, is left. It stands on its own and cites no
-plan, since the plans may never be merged.
+the order in which they were added, and property names that the syntax of reference IDs does not allow. The same day,
+decision 11 was revised, so its section 5.1 now allows only canonical numerals, and its item 8, on the Java classes
+for Float, Decimal, and Integer values, is not a departure. None is left. It stands on its own and cites no plan,
+since the plans may never be merged.
 
 - **Checked against the files.** A reader and writer written in Python from the draft alone decoded every element
   and module metadata file of the 5.112.1 platform and pure jars and of 142 legend-engine jars at 5.3.1-SNAPSHOT,
@@ -802,18 +809,17 @@ plan, since the plans may never be merged.
   against Java in the same way, and against a second reader and writer written from the draft alone.
 - **Departures.** The draft's section 12 lists where the Java implementation departs from it, each a bug: for
   example, the string index writer failed on strings such as `x[']`. The fixes that change no file and add no error
-  could come at once, one per bug, and the others waited for a scan of existing models. All are done but the one for
-  Float, Decimal, and Integer values (item 8), which changes no file and adds no error, and can come now that
-  decision 11 is made (Phase 1). [#1408] fixed
-  item 3, the big integer encoding of Integer literals whose values fit in a `long` (section 5); [#1415] fixed
-  item 1 after its scan, so writers reject unpaired surrogates instead of writing `?`; [#1416] and [#1417] fixed
-  items 2 and 10, changing no file; and [#1418], [#1419], and [#1421] fixed items 7, 4, and 5 after their scans,
-  so writers reject names outside ASCII in element paths and module names, metadata V1 rejects a manifest with
-  dependencies instead of dropping them, and the element versions reject an instance whose source information is
-  in a source other than the element's. [#1420] fixed item 6 after its scan, so reference usages that tie on owner,
-  property name, and offset sort by their source information, and no duplicates remain. [#1422] fixed item 9 after
-  its scan, so the M3 parser rejects a quoted property name, or `::`, where a class or an association declares a
-  property.
+  could come at once, one per bug, and the others waited for a scan of existing models. All are done. Item 8, on
+  the Java classes for Float, Decimal, and Integer values, needs no fix since decision 11 was revised (section 5).
+  [#1408] fixed item 3, the big integer encoding of Integer literals whose values fit in a `long` (section 5);
+  [#1415] fixed item 1 after its scan, so writers reject unpaired surrogates instead of writing `?`; [#1416] and
+  [#1417] fixed items 2 and 10, changing no file; and [#1418], [#1419], and [#1421] fixed items 7, 4, and 5 after
+  their scans, so writers reject names outside ASCII in element paths and module names, metadata V1 rejects a
+  manifest with dependencies instead of dropping them, and the element versions reject an instance whose source
+  information is in a source other than the element's. [#1420] fixed item 6 after its scan, so reference usages
+  that tie on owner, property name, and offset sort by their source information, and no duplicates remain. [#1422]
+  fixed item 9 after its scan, so the M3 parser rejects a quoted property name, or `::`, where a class or an
+  association declares a property.
 - **The reference ID parser.** `GraphPath.parse`, which reads reference IDs (`ReferenceIdResolverV1.java:55`),
   accepts more than the syntax (the draft's section 9.3). Some of that is by design and can stay: whitespace and
   `.p[name='k']`, which its tests pin (`TestGraphPath.java:818` to `:868`), `::` for the root package
@@ -839,11 +845,8 @@ plan, since the plans may never be merged.
 
 ### Phase 1: serializable-form tooling (F0, F2)
 
-Phase 2 compares builds with these tools, so they come first. They rely on the value fixes in the serializable
-form (section 5): integers compare by value, and Float and Decimal values compare by sign and digit strings
-(decision 11). So does Phase 2's encoder. The value fixes change no file and add no error, so they come at once. They
-are the only departure that the Phase 0 draft still lists as a bug to fix (its item 8). The one for Float and Decimal
-waited for decision 11, and this phase with it, so since that decision was made, on 2026-12-14, both can start.
+Phase 2 compares builds with these tools, so they come first. They compare values as `Value` does, which is right for
+canonical numerals (section 5), so this phase waits for nothing.
 
 - **Rename `DeserializedConcreteElement` to `SerializableConcreteElement`,** first, so that these tools are
   written against the new name (see section 8). Its javadoc says that it is the form an element is serialized in,
@@ -878,11 +881,12 @@ Exit: two builds can be compared by serializable form in any environment, whatev
     `ConcreteElementSerializerV1` and `ConcreteElementSerializerV2` implement the interface, and legend-engine
     neither references it nor registers an implementation. `ConcreteElementSerializer` keeps its methods that take
     an element, and gains methods that take a serializable form.
-  - The encoder, and the checks below, depend on the value fixes (section 5). `SerializerV1` takes Float and
-    Decimal digit strings from instance names, so an encoder given only `BigDecimal` values would change the bytes
-    of other writers' files with a negative zero or leading zeros, although Java's names hold neither. In Java's
-    own builds, the fixes matter to the graph-to-file check below: until Decimals meet decision 14, `1e3d` is `1E+3`
-    in the graph and `1000` in its file, and `Value` tells the two apart.
+  - The encoder writes numbers as it is given them, and does not make them canonical (section 5). Since it takes forms
+    from any caller, not only from the generator, it rejects a number that is not canonical, as the specification
+    requires of a writer: an Integer in a larger Java type than it needs, or a Float or Decimal that differs from what
+    its canonical numeral reads back as.
+  - Until Decimals meet decision 14, a Decimal of negative scale fails the graph-to-file check below: `1e3d` is `1E+3`
+    in the graph and `1000` in its file.
   - Measure serialization time before and after the split, on Phase 4's module sets. The write side then holds
     each element's serializable form in memory, as the read side already does.
 - **Add round-trip tests.** For every file in builds of a fixed set of modules (platform, one DSL module, and
@@ -1087,7 +1091,7 @@ critical path for the invariant.
   `M3LazyCoreInstanceGenerator.java:483`), so generated code that is already compiled keeps linking.
   `InstanceData` keeps its name, since it appears unerased in generated constructors
   (`ClassPeltImplProcessor.java:438`).
-- **The value fixes** keep `Value`'s methods and change its equality only in the cases that section 5 lists.
+- **`Value`** does not change (section 5).
 - **Canonical Decimal names,** the expected way to meet decision 14, change no format, so earlier readers read the
   new files. A rule that renames Decimals changes the bytes of every element that holds one it renames (section 5).
 - **Comparisons by serializable form, and content digests,** change no file.
@@ -1158,25 +1162,25 @@ critical path for the invariant.
 10. **The digest encoding:** decided on 2026-12-14: a small encoding defined on the serializable form, as the
     Phase 0 draft has it. The alternative was an existing payload, such as element V1's with its string index
     version pinned, which takes two passes and cannot grow (F0).
-11. **Float and Decimal in the serializable form:** decided on 2026-12-14: the numeral, as written, since the form
-    must lose nothing that a file holds. The [Decimal names proposal](2026-11-28-decimal-names.md) may give names
-    exponents, so the options are restated here by what each loses, exponents included:
-    - **The numeral, as written (chosen):** its sign, its digits before the point, and its digits after the point,
-      if it has one, leading and trailing zeros included. It loses nothing. No existing encoding writes an exponent.
-      If one comes to, the form keeps the exponent as written too, as an addition (F0), and never converts between
-      an exponent and the zeros it stands for.
-    - **An unscaled integer and a scale,** which is what the `BigDecimal` in today's `Value` holds. It loses the sign
-      of a negative zero, and leading zeros. With the exponents of the proposal's section 7, it would also lose
-      whether a numeral has one: `1E-100000` and the plain numeral of 100,002 characters that names the same Decimal
-      today have one unscaled integer and one scale (verified).
-    - **The number alone.** It loses trailing zeros as well, and with them the difference between `7.5d` and `7.50d`,
-      which are different Decimals today and under the proposal's sections 3.1 and 3.2. Under 3.2, it would also lose
-      the difference between `1E3` and `1000`.
+11. **Float and Decimal in the serializable form:** decided on 2026-12-14, and revised on 2026-12-18: the canonical
+    numeral. What is serialized is what the compiler makes of a literal, not the literal's text, so a numeral matters
+    only in its canonical form. The same holds for Integers. The options:
+    - **The canonical numeral (chosen).** Its definition is on characters alone (the Phase 0 draft's section 5.1), so
+      it does not depend on the type that holds a number. It loses nothing that the compiler writes. An unscaled
+      integer and a scale determine it, so the `BigDecimal` in today's `Value` is enough, and so is any such type in
+      another language.
+    - **The numeral, as written,** leading zeros and the sign of a negative zero included, which was the choice of
+      2026-12-14. It differs from the first only for numerals that no compiler output holds, and it would make `Value`,
+      and every other implementation, keep text to tell them apart.
+    - **The number alone.** It loses a Decimal's trailing zeros, and with them the difference between `7.5d` and
+      `7.50d`, which are different Decimals today and under sections 3.1 and 3.2 of the
+      [Decimal names proposal](2026-11-28-decimal-names.md). Under 3.2, it would also lose the difference between
+      `1E3` and `1000`.
 
-    Under either of the last two, files that differ can decode to equal serializable forms, and encoding such a form
-    again can change the file's bytes. The first serves every rule in the proposal, so it does not wait for the
-    choice among them. The form keeps what a name writes, and decision 14 requires the name to write the whole
-    value. The Phase 0 draft follows the first.
+    The first serves every rule in the proposal, so it does not wait for the choice among them: each rule says which
+    numerals are canonical, and the draft's definition for Decimals follows the rule chosen. If names gain exponents,
+    the rule also says which values are written with one, so each value still has one canonical numeral, and the form
+    gains the exponent as an addition (F0). Decision 14 requires the name to write the whole value.
 12. **The canonical encoder's setting:** decided on 2026-11-20: the level-7-like setting. The encoder is frozen
     with one setting, and changing it later takes a new extension version. The prototype measured two
     ([results](2026-11-18-pelt-compression-measurements.md#10-the-canonical-encoder)):
