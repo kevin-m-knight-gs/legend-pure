@@ -134,8 +134,8 @@ public abstract class AbstractTestConcreteElementSerializerExtension extends Abs
                     byte[] platformSerialized = serialize(path, platformElement, platformSerializer);
                     Assert.assertArrayEquals(path, fullSerialized, platformSerialized);
 
-                    DeserializedConcreteElement fullDeserialized = deserialize(path, fullSerialized, this.deserializer);
-                    DeserializedConcreteElement platformDeserialized = deserialize(path, platformSerialized, platformDeserializer);
+                    SerializableConcreteElement fullDeserialized = deserialize(path, fullSerialized, this.deserializer);
+                    SerializableConcreteElement platformDeserialized = deserialize(path, platformSerialized, platformDeserializer);
                     if (!platformDeserialized.equals(fullDeserialized))
                     {
                         Assert.assertEquals(path, platformDeserialized.getPath(), fullDeserialized.getPath());
@@ -199,7 +199,7 @@ public abstract class AbstractTestConcreteElementSerializerExtension extends Abs
                 qp.removeProperty(M3Properties.functionName);
             });
 
-            DeserializedConcreteElement deserialized = serializeAndDeserialize(path, element, this.serializer, this.deserializer);
+            SerializableConcreteElement deserialized = serializeAndDeserialize(path, element, this.serializer, this.deserializer);
             Assert.assertTrue(deserialized.getInstanceData().anySatisfy(data -> data.getPropertyValues().anySatisfy(pv ->
                     M3Properties.applications.equals(pv.getPropertyName()) && M3Paths.Function.equals(pv.getPropertySourceType()))));
 
@@ -285,7 +285,7 @@ public abstract class AbstractTestConcreteElementSerializerExtension extends Abs
     private void testSerializeDeserialize(CoreInstance element)
     {
         String path = PackageableElement.getUserPathForPackageableElement(element);
-        DeserializedConcreteElement deserialized = serializeAndDeserialize(path, element, this.serializer, this.deserializer);
+        SerializableConcreteElement deserialized = serializeAndDeserialize(path, element, this.serializer, this.deserializer);
         Assert.assertEquals(path, deserialized.getPath());
         Assert.assertEquals(path, this.referenceIdProviders.getDefaultVersion(), deserialized.getReferenceIdVersion());
         IntObjectMap<CoreInstance> intRefs = buildInternalIdMap(deserialized, element);
@@ -294,7 +294,7 @@ public abstract class AbstractTestConcreteElementSerializerExtension extends Abs
         assertDeserialization(deserialized, intRefs, reverseIntRefs);
     }
 
-    private DeserializedConcreteElement serializeAndDeserialize(String path, CoreInstance element, ConcreteElementSerializer serializer, ConcreteElementDeserializer deserializer)
+    private SerializableConcreteElement serializeAndDeserialize(String path, CoreInstance element, ConcreteElementSerializer serializer, ConcreteElementDeserializer deserializer)
     {
         byte[] bytes = serialize(path, element, serializer);
         return deserialize(path, bytes, deserializer);
@@ -314,7 +314,7 @@ public abstract class AbstractTestConcreteElementSerializerExtension extends Abs
         }
     }
 
-    private DeserializedConcreteElement deserialize(String path, byte[] bytes, ConcreteElementDeserializer deserializer)
+    private SerializableConcreteElement deserialize(String path, byte[] bytes, ConcreteElementDeserializer deserializer)
     {
         try
         {
@@ -326,7 +326,7 @@ public abstract class AbstractTestConcreteElementSerializerExtension extends Abs
         }
     }
 
-    private IntObjectMap<CoreInstance> buildInternalIdMap(DeserializedConcreteElement concreteElement, CoreInstance element)
+    private IntObjectMap<CoreInstance> buildInternalIdMap(SerializableConcreteElement concreteElement, CoreInstance element)
     {
         MutableIntObjectMap<CoreInstance> intRefs = IntObjectMaps.mutable.empty();
         intRefs.put(0, element);
@@ -336,7 +336,7 @@ public abstract class AbstractTestConcreteElementSerializerExtension extends Abs
         return intRefs;
     }
 
-    private void buildInternalIdMapFromOrdinaryProps(DeserializedConcreteElement concreteElement, MutableIntObjectMap<CoreInstance> intRefs, String path, CoreInstance element, InstanceData instanceData)
+    private void buildInternalIdMapFromOrdinaryProps(SerializableConcreteElement concreteElement, MutableIntObjectMap<CoreInstance> intRefs, String path, CoreInstance element, InstanceData instanceData)
     {
         MutableMap<String, PropertyValues> deserializedPropertyValues = Maps.mutable.empty();
         instanceData.getPropertyValues().forEach(pv ->
@@ -378,7 +378,7 @@ public abstract class AbstractTestConcreteElementSerializerExtension extends Abs
         });
     }
 
-    private void buildInternalIdMapFromBackRefs(MutableIntObjectMap<CoreInstance> intRefs, DeserializedConcreteElement concreteElement)
+    private void buildInternalIdMapFromBackRefs(MutableIntObjectMap<CoreInstance> intRefs, SerializableConcreteElement concreteElement)
     {
         MutableObjectIntMap<CoreInstance> reverseIntRefs = ObjectIntMaps.mutable.ofInitialCapacity(intRefs.size());
         intRefs.forEachKeyValue((internalId, instance) -> reverseIntRefs.put(instance, internalId));
@@ -397,7 +397,7 @@ public abstract class AbstractTestConcreteElementSerializerExtension extends Abs
         });
     }
 
-    private void assertDeserialization(DeserializedConcreteElement concreteElement, IntObjectMap<CoreInstance> intRefs, ObjectIntMap<CoreInstance> reverseIntRefs)
+    private void assertDeserialization(SerializableConcreteElement concreteElement, IntObjectMap<CoreInstance> intRefs, ObjectIntMap<CoreInstance> reverseIntRefs)
     {
         ReferenceIdResolver referenceIdResolver = this.referenceIdResolvers.resolver(concreteElement.getReferenceIdVersion());
         concreteElement.getInstanceData().forEachWithIndex((instanceData, intId) ->
