@@ -555,7 +555,7 @@ This starts when a new version of either extension is wanted, and ships with tha
   the default, and when no default is set, it takes the newest loaded version other than the new ones, version 3
   when all are loaded. A builder that holds only new versions, as their own tests build, takes the newest, so that
   those tests can extend `AbstractTestModuleMetadataSerializerExtension`, which expects a builder's one extension
-  to be its default (`AbstractTestModuleMetadataSerializerExtension.java:43`). `TestModuleMetadataSerializer`,
+  to be its default (`AbstractTestModuleMetadataSerializerExtension.java:46`). `TestModuleMetadataSerializer`,
   which expects the newest loaded version to be the default (`TestModuleMetadataSerializer.java:74`), then expects
   version 3. The choice stays in the builder: the extensions cannot decline to be the default themselves, since
   `SerializerExtension` declares only `version()` (`SerializerExtension.java:19`), and no interface gains a method

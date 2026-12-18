@@ -1,6 +1,6 @@
 # PELT serialization plans: roadmap
 
-Status: 2026-10-16, last updated 2026-12-14.
+Status: 2026-10-16, last updated 2026-12-18.
 
 Three plans change PELT serialization. A fourth document sets out options for handling strings across platforms
 and languages: some of its decisions become rules in the byte-identity specification, and the rest reach beyond
@@ -107,7 +107,11 @@ the string index the source types of back reference properties. So are the fixes
 add errors, after their scans found no model that they break ([#1418], [#1419], [#1421]): PELT writers reject names
 outside ASCII in element paths and module names, metadata V1 rejects a manifest with dependencies, which it used to
 drop, and the element versions reject an instance whose source information is in a source other than the element's,
-the only one whose ID an element file holds.
+the only one whose ID an element file holds. So are the fixes for departures 6 and 9, also after their scans ([#1420],
+[#1422]): reference usages that tie on owner, property name, and offset sort by their source information, which
+changes none of the files scanned, and the M3 parser rejects quoted property names in classes and associations, which
+the syntax of reference IDs does not allow. That leaves departure 8, on the Java classes for Float, Decimal, and
+Integer values.
 
 1. **Now, in parallel:**
    - byte identity's Phase 0, the specification of the serializable form and the encoding, with the strings
@@ -117,9 +121,10 @@ the only one whose ID an element file holds.
      Byte identity's decisions 10, 11, and 13, on the digest encoding, on Float and Decimal in the serializable
      form, and on the text encoding, were made on 2026-12-14, each as the draft proposed;
    - the fixes for the bugs in the reference ID parser that the draft's first review found, which reject no ID that a
-     writer wrote (byte identity's Phase 0), one per bug. Of the departures that the draft lists (its section 12),
-     every one whose fix changes no file and adds no error is fixed but the one for Float and Decimal values, whose
-     fix can come now that byte identity's decision 11 is made (its Phase 1);
+     writer wrote (byte identity's Phase 0), one per bug;
+   - the fix for departure 8, the only one left of those that the draft lists (its section 12): Float, Decimal, and
+     Integer values compare as the draft says. It changes no file and adds no error, and can come now that byte
+     identity's decision 11 is made (its Phase 1);
    - the strings document's remaining hazard fixes (its section 8), one per bug, beginning with two checks that
      keep legend-pure's fixes from being undone: the build rule against default-charset calls (its item 1), and
      test runs under another charset and another locale (its item 8); and its scans of existing models;
@@ -156,4 +161,6 @@ the only one whose ID an element file holds.
 [#1417]: https://github.com/finos/legend-pure/pull/1417
 [#1418]: https://github.com/finos/legend-pure/pull/1418
 [#1419]: https://github.com/finos/legend-pure/pull/1419
+[#1420]: https://github.com/finos/legend-pure/pull/1420
 [#1421]: https://github.com/finos/legend-pure/pull/1421
+[#1422]: https://github.com/finos/legend-pure/pull/1422
