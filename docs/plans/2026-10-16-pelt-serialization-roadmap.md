@@ -110,8 +110,9 @@ drop, and the element versions reject an instance whose source information is in
 the only one whose ID an element file holds. So are the fixes for departures 6 and 9, also after their scans ([#1420],
 [#1422]): reference usages that tie on owner, property name, and offset sort by their source information, which
 changes none of the files scanned, and the M3 parser rejects quoted property names in classes and associations, which
-the syntax of reference IDs does not allow. That leaves departure 8, on the Java classes for Float, Decimal, and
-Integer values.
+the syntax of reference IDs does not allow. The draft's item 8, on the Java classes for Float, Decimal, and Integer
+values, needs no fix: on 2026-12-18, byte identity's decision 11 was revised, so that the serializable form holds
+canonical numerals, which those classes already tell apart. So no departure is left.
 
 1. **Now, in parallel:**
    - byte identity's Phase 0, the specification of the serializable form and the encoding, with the strings
@@ -119,12 +120,10 @@ Integer values.
      serialization), the UTF-16 orders in existing versions (9), and ASCII path segments in path provider V1 (10).
      A draft, `docs/reference/pelt-format.md`, was written the same day, and reviews have corrected it since.
      Byte identity's decisions 10, 11, and 13, on the digest encoding, on Float and Decimal in the serializable
-     form, and on the text encoding, were made on 2026-12-14, each as the draft proposed;
+     form, and on the text encoding, were made on 2026-12-14, each as the draft proposed, and decision 11 was revised
+     on 2026-12-18;
    - the fixes for the bugs in the reference ID parser that the draft's first review found, which reject no ID that a
      writer wrote (byte identity's Phase 0), one per bug;
-   - the fix for departure 8, the only one left of those that the draft lists (its section 12): Float, Decimal, and
-     Integer values compare as the draft says. It changes no file and adds no error, and can come now that byte
-     identity's decision 11 is made (its Phase 1);
    - the strings document's remaining hazard fixes (its section 8), one per bug, beginning with two checks that
      keep legend-pure's fixes from being undone: the build rule against default-charset calls (its item 1), and
      test runs under another charset and another locale (its item 8); and its scans of existing models;
@@ -133,7 +132,7 @@ Integer values.
      writes, so that files read back with nothing lost, and today a Decimal with a negative scale, such as `1e3d`,
      does not. Byte identity applies the rule in its Phase 2, after a scan of the files it changes if it renames
      Decimals, and before its Phase 3's corpus records Decimal names.
-2. **Next:** byte identity's Phases 1 to 3, the first of which can start, now that the plan's decision 11 is made;
+2. **Next:** byte identity's Phases 1 to 3, the first of which can start, since nothing it waits for is left;
    the compiler fixes that its Phase 2 calls for, in a plan of their own; and the versions plan's Phase 2 once the
    specification is merged.
 3. **Then:** the consistency checks, with Phases 1 and 2 in one release, once byte identity's Phase 3, the
