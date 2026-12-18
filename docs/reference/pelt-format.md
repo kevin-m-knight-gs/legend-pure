@@ -5,10 +5,10 @@ except that it specifies how to compress them (section 14), which legend-pure ha
 (section 12, item 11).
 Three rules in it were decided on 2026-11-20: strings in files are well-formed UTF-8 (section 2.1), existing
 versions keep their UTF-16 orders (section 2.3), and path segments under path provider version 1 are ASCII
-(section 8.2). Three more parts were decided on 2026-12-14: the rule that Float and Decimal numerals compare as
-written (section 5.1), the digest encoding (section 10), and the text encoding (section 11). Where the Java
-implementation departs from this document, [section 12](#12-departures-of-the-java-implementation) lists the
-departure. Each departure is a bug.
+(section 8.2). Two more parts were decided on 2026-12-14, the digest encoding (section 10) and the text encoding
+(section 11), and one on 2026-12-18: forms hold Integers, Floats, and Decimals as canonical numerals (section 5.1).
+[Section 12](#12-departures-of-the-java-implementation) lists where the Java implementation departed from this
+document. Each departure was a bug, and all have been fixed.
 
 ## 1. Scope
 
@@ -329,8 +329,7 @@ Each value has one of these kinds:
 | Byte | an integer from -128 to 127 |
 | Date, StrictDate, DateTime | a date |
 | LatestDate | nothing |
-| Integer | an integer of any size |
-| Float, Decimal | a decimal numeral |
+| Integer, Float, Decimal | a canonical numeral of that kind |
 | StrictTime | a time |
 | String | a string |
 
@@ -339,13 +338,30 @@ Each value has one of these kinds:
   from 0 to 127. The subsecond is a digit string of one or more digits.
 - **A time** has an hour and a minute, and then optionally a second, and then optionally a subsecond, with the same
   ranges as in a date.
-- **A decimal numeral** has a sign, negative or not, an integer part, and optionally a fraction part. Each part is a
-  digit string of one or more digits. Numerals compare as written: `007.50`, `7.50`, and `7.5` are three different
-  numerals, and `-0.0` differs from `0.0`.
-- **An integer** compares by value. How an encoding writes it depends only on its value.
+- **A canonical numeral** writes a number in decimal, with no limit on its length, in this syntax:
 
-No form holds a value outside these ranges, so a writer must reject one, as it rejects a string that is not
-well-formed (section 2.1).
+  ```
+  integer  = "-"? whole
+  float    = "-"? whole "." ("0" | digit* nonzero)
+  decimal  = "-"? whole ("." digit+)?
+  whole    = "0" | nonzero digit*
+  digit    = "0" | nonzero
+  nonzero  = "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
+  ```
+
+  It has no `-` if all its digits are `0`. The digits before the point, or all of them if there is no point, are its
+  integer part, and the digits after the point are its fraction part.
+
+Each Integer has one canonical numeral, and so does each Float: `7.5` is one, and `007.50`, `7.50`, and `+7.5` are not.
+A Decimal's trailing zeros are part of its value, so `7`, `7.0`, `7.5`, and `7.50` are four different Decimals. Two
+values of the same kind are equal exactly when their canonical numerals are the same.
+
+This definition is about characters alone, not about the types that an implementation holds numbers in. Any type will
+do that can hold every number of its kind and, for Decimals, their trailing zeros.
+
+No form holds a value outside these ranges or a numeral outside this syntax, so a writer must reject one, as it rejects
+a string that is not well-formed (section 2.1). Readers need not check for such a numeral: legend-pure's load it as the
+number that it writes.
 
 Forms with different reference ID versions are never equal, since the version is part of the form. They can be
 compared only through what their reference IDs name, which is outside this document.
@@ -354,8 +370,11 @@ Internal references hold internal IDs from 0 to one less than the number of inst
 elements are not part of an element's form: the back reference metadata of the referring elements' modules holds
 them (section 5.2).
 
-**What Java's compiler writes,** for information: Float and Decimal numerals are Java's plain string of the value,
-so they have no exponent, no leading zeros apart from a single `0` before the point, and no negative zero.
+**What legend-pure does,** for information: its compiler makes each number canonical when it creates the instance,
+whatever the source says, so its writer only ever meets canonical numerals. The Integer literals `5` and `00005` both
+give `5`; the Float literals `7.5`, `7.50`, and `007.50` all give `7.5`; and the Decimal literals `7.50d` and `007.50d`
+both give `7.50`. It holds an Integer in the smallest of Java's `Integer`, `Long`, and `BigInteger` that fits its value,
+and a Float or Decimal in a `BigDecimal`.
 
 ### 5.2 Module metadata
 
@@ -473,7 +492,8 @@ Readers decide whether source information and a reference ID are present by the 
 | StrictTime | `0x60 + p` | the time (below) |
 | String | `0xE0` | the string's string ID |
 
-Here `n` is 1 for a negative number and 0 otherwise, and `d` is 2 when there is a fraction part and 0 otherwise.
+Here `n` is 1 for a negative number and 0 otherwise, and `d` is 2 when there is a fraction part, as every Float has,
+and 0 otherwise.
 Readers select the kind of date or number by `byte & 0x18`.
 
 The width of internal IDs depends on the number of instances, not on the largest ID: in an element of 128 instances,
@@ -765,9 +785,9 @@ The digest encoding writes a serializable form as bytes, for digests only: it is
 | 6 | StrictDate | a date |
 | 7 | DateTime | a date |
 | 8 | LatestDate | nothing |
-| 9 | Integer | a string: the value in decimal, with a leading `-` if negative, and no leading zeros (`0` for zero) |
-| 10 | Float | a string: the numeral (below) |
-| 11 | Decimal | a string: the numeral |
+| 9 | Integer | a string: its canonical numeral (section 5.1) |
+| 10 | Float | a string: its canonical numeral |
+| 11 | Decimal | a string: its canonical numeral |
 | 12 | StrictTime | a time |
 | 13 | String | a string |
 
@@ -777,8 +797,6 @@ The digest encoding writes a serializable form as bytes, for digests only: it is
   `p` (section 6.2).
 - **A time** is a `u8` for its last part present: 4 minute, 5 second, 6 subsecond; a `u8` each for the hour, the
   minute, and the second if present; and the subsecond, if present, as a string of its digits.
-- **A numeral** is written as text: `-` if negative, the integer part's digits, and, if there is a fraction part, `.`
-  and its digits.
 
 A new attribute gets a new field tag, and a new kind of value a new value tag, so that neither changes an existing
 digest. Any other change to the encoding takes a new digest prefix (section 10.2).
@@ -822,8 +840,7 @@ array). **A property** is an object with the keys `name`, `sourceType`, and `val
 | `Byte` | a number |
 | `Date`, `StrictDate`, `DateTime` | a string: the year in decimal, with `-` if negative, and no leading zeros; then, as present, `-` and the month, `-` and the day, `T` and the hour, `:` and the minute, and `:` and the second, each in decimal with at least two digits, padded with `0`; and `.` and the subsecond's digits |
 | `LatestDate` | `null` |
-| `Integer` | a string: the value in decimal, as in section 10.1 |
-| `Float`, `Decimal` | a string: the numeral, as in section 10.1 |
+| `Integer`, `Float`, `Decimal` | a string: its canonical numeral (section 5.1) |
 | `StrictTime` | a string: the hour, `:` and the minute, and then, as present, `:` and the second and `.` and the subsecond's digits, written as in a date |
 | `String` | a string |
 
@@ -867,12 +884,12 @@ A back reference is an object with one key, its kind: `application`, `modelEleme
 
 ## 12. Departures of the Java implementation
 
-Each of these is a bug in legend-pure at `a67907c83`. All but item 8 have since been fixed, each at the commit that its
-item names. A fix that changes no file and adds no error can be made at once, as the fixes for items 2 and 10 were and
-the fix for item 8 can be. A fix that can change files written today, as the fix for item 6 could, comes after a scan
-of existing models shows which it affects, and so does one that adds an error, as the fixes for items 1, 4, 5, 7, and
-9 did. The fix for item 11 changed every compressed file, but only in its deflate stream, so it changed no form and no
-uncompressed counterpart, every reader reads the new files, and it needed no scan.
+Each of these but item 8 is a bug in legend-pure at `a67907c83`, and all have since been fixed, each at the commit that
+its item names. A fix that changes no file and adds no error can be made at once, as the fixes for items 2 and 10 were.
+A fix that can change files written today, as the fix for item 6 could, comes after a scan of existing models shows
+which it affects, and so does one that adds an error, as the fixes for items 1, 4, 5, 7, and 9 did. The fix for item
+11 changed every compressed file, but only in its deflate stream, so it changed no form and no uncompressed
+counterpart, every reader reads the new files, and it needed no scan.
 
 1. **Unpaired surrogates** are written as `?` (`0x3F`), without an error, since `String.getBytes` replaces them
    (`StringWriterV3.java:134`). Section 2.1 requires an error. Fixed at `7566aec6b`, after which element version 1
@@ -908,12 +925,12 @@ uncompressed counterpart, every reader reads the new files, and it needed no sca
 7. **Names outside ASCII** in element paths and module names are written, not rejected (section 8.2). legend-pure's M3
    grammar and its check on module names do not let them arise. Fixed at `174134d45`, after which legend-pure rejects
    such a name before it writes any file for it.
-8. **The Java form classes.** `Value` holds Float and Decimal values as `BigDecimal`, which loses a negative zero
-   and leading zeros, and tells apart values that the form writes as one numeral: a Decimal `1e3d` built from a
-   compiled graph (`1E+3`) differs from the same value read back from its file (`1000`). It also compares integers by
-   their Java type, so an `Integer` 5 differs from a `Long` 5 (`Value.java:318`, `:338`, and `:358`). Section 5.1
-   compares numerals as written and integers by value. The bytes are not affected: the encoder takes numerals from
-   instance names.
+8. **The Java form classes.** This is not a departure, and keeps its place so that the other items keep their numbers.
+   Until section 5.1 required canonical numerals, it listed `Value`, which holds a Float or Decimal in a `BigDecimal`,
+   and so cannot hold a negative zero or leading zeros, and which compares Integers by their Java type
+   (`Value.java:318`, `:338`, and `:358`). But different canonical numerals give different `BigDecimal`s, and
+   legend-pure reads each Integer of a conforming file into the smallest Java type that fits it, since its encoding is
+   the narrowest (section 6.2). So the `Value`s read from conforming files are equal exactly when section 5.1 says so.
 9. **Property names in reference IDs** are not checked against section 9.1 when IDs are generated
    (`ReferenceIdGenerator.java:230`, `:253`, and `:268`). Pure lets a property be declared with a quoted name, such
    as `'my prop'`, or with the name `::`, either of which would give any instance reached through that property an ID
