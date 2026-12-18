@@ -1,6 +1,6 @@
 # PELT format
 
-Status: draft, 2026-12-15. This document describes the PELT files that legend-pure writes and reads at `a67907c83`,
+Status: draft, 2026-12-18. This document describes the PELT files that legend-pure writes and reads at `a67907c83`,
 except that it specifies how to compress them (section 14), which legend-pure has done only since `63e43da17`
 (section 12, item 11).
 Three rules in it were decided on 2026-11-20: strings in files are well-formed UTF-8 (section 2.1), existing
@@ -867,14 +867,12 @@ A back reference is an object with one key, its kind: `application`, `modelEleme
 
 ## 12. Departures of the Java implementation
 
-Each of these is a bug in legend-pure at `a67907c83`; items 1, 2, 3, 4, 5, 7, 10, and 11 have since been fixed, at
-`7566aec6b`, `56d51bc3b`, `fcb71386c`, `7153792d8`, `a7a6fe085`, `174134d45`, `13ae6f7bf`, and `63e43da17`. A fix
-that changes no file and adds no error can be made at once, as the fixes for items 2 and 10 were and the fix for
-item 8 can be. A fix that changes files written today, as the fix for item 6 does where a file holds such a tie, comes
-after a scan of existing models shows which it affects, and so does one that adds an error, as the fixes for items 1,
-4, 5, and 7 did and the fix for item 9 does. The fix for item 11 changed every compressed file, but only in its
-deflate stream, so it changed no form and no uncompressed counterpart, every reader reads the new files, and it
-needed no scan.
+Each of these is a bug in legend-pure at `a67907c83`. All but item 8 have since been fixed, each at the commit that its
+item names. A fix that changes no file and adds no error can be made at once, as the fixes for items 2 and 10 were and
+the fix for item 8 can be. A fix that can change files written today, as the fix for item 6 could, comes after a scan
+of existing models shows which it affects, and so does one that adds an error, as the fixes for items 1, 4, 5, 7, and
+9 did. The fix for item 11 changed every compressed file, but only in its deflate stream, so it changed no form and no
+uncompressed counterpart, every reader reads the new files, and it needed no scan.
 
 1. **Unpaired surrogates** are written as `?` (`0x3F`), without an error, since `String.getBytes` replaces them
    (`StringWriterV3.java:134`). Section 2.1 requires an error. Fixed at `7566aec6b`, after which element version 1
@@ -904,7 +902,9 @@ needed no scan.
    the comparison ignores their source information (`BackReference.java:503`). Section 5.2 orders them by source
    information. And since duplicates are removed only when they are next to each other (`ListHelper.java:116`,
    called from `ElementBackReferenceMetadata.java:237`), two equal reference usages with a tie between them both
-   remain, although section 5.2 allows no duplicates.
+   remain, although section 5.2 allows no duplicates. Fixed at `9a103d318`, after which such reference usages sort as
+   section 5.2 requires, so duplicates are always next to each other, and none remains. The files checked hold such
+   ties, but all already in that order, and no such duplicates, so the fix changes none of them.
 7. **Names outside ASCII** in element paths and module names are written, not rejected (section 8.2). legend-pure's M3
    grammar and its check on module names do not let them arise. Fixed at `174134d45`, after which legend-pure rejects
    such a name before it writes any file for it.
@@ -916,8 +916,10 @@ needed no scan.
    instance names.
 9. **Property names in reference IDs** are not checked against section 9.1 when IDs are generated
    (`ReferenceIdGenerator.java:230`, `:253`, and `:268`). Pure lets a property be declared with a quoted name, such
-   as `'my prop'`, which would give any instance reached through that property an ID that is outside section 9.1's
-   syntax and that `GraphPath.parse` rejects.
+   as `'my prop'`, or with the name `::`, either of which would give any instance reached through that property an ID
+   that is outside section 9.1's syntax and that `GraphPath.parse` rejects. Fixed at `eccb6f4b6`, after which Pure's
+   parser rejects such a name where a class or an association declares a property, so no Pure source can put one in an
+   ID. IDs are generated as before.
 10. **Source types of back reference properties.** Element version 1 writes the source type of each back reference
     property it writes, but does not add it to the strings for the string index (`SerializerV1.java:195`), so it
     would throw if the string were not there for another reason. In the files checked, it always was. No file is
