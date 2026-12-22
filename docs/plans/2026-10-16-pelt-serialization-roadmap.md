@@ -128,11 +128,14 @@ canonical numerals, which those classes already tell apart. So no departure is l
    - the strings document's remaining hazard fixes (its section 8), one per bug, beginning with two checks that
      keep legend-pure's fixes from being undone: the build rule against default-charset calls (its item 1), and
      test runs under another charset and another locale (its item 8); and its scans of existing models;
-   - choosing, outside these plans, a rule for canonical Decimal names, the expected way to meet byte identity's
-     decision 14. That decision requires each Float and Decimal in the compiled graph to hold the value its name
-     writes, so that files read back with nothing lost, and today a Decimal with a negative scale, such as `1e3d`,
-     does not. Byte identity applies the rule in its Phase 2, after a scan of the files it changes if it renames
-     Decimals, and before its Phase 3's corpus records Decimal names.
+   - the rule for Decimal names that byte identity's decision 14 needs, which was chosen on 2026-12-22, outside
+     these plans: option 3.2 of the [Decimal names proposal](2026-11-28-decimal-names.md). That decision requires
+     each Float and Decimal in the compiled graph to hold the value its name writes, so that files read back with
+     nothing lost, and a Decimal with a negative scale, such as `1e3d`, did not. Such a Decimal is now named with
+     an exponent, `1E3`, which element version 1 writes with an added encoding that earlier readers reject. This
+     item of byte identity's Phase 2 is done on branch `serialization/decimal_exponents`, not yet merged. The
+     encoding's specification remains, which the shared rule 3 asks to come with it, and byte identity's Phase 3
+     adds its corpus entry. No model checked has such a Decimal.
 2. **Next:** byte identity's Phases 1 to 3, the first of which can start, since nothing it waits for is left;
    the compiler fixes that its Phase 2 calls for, in a plan of their own; and the versions plan's Phase 2 once the
    specification is merged.
