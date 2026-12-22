@@ -73,7 +73,7 @@ None of the largest models could be measured.
 ### Option 4's files
 
 Element V2 writes the element header and then the V1 payload through a raw level-7 deflater. Module metadata V3
-does the same over V2. So the uncompressed counterpart of each file (F2) is its header with the version lowered,
+does the same over V2. So the uncompressed counterpart of each file is its header with the version lowered,
 followed by its inflated payload: what V1 or V2 writes for the same content. The harness made Option 4's files that
 way from the jars' own files. Two checks confirm them:
 
