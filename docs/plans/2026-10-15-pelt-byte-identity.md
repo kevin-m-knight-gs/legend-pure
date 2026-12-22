@@ -627,7 +627,8 @@ it the three benefits above. Whether they are worth more than today's compressio
   value from that numeral (`ModelRepositoryPrimitiveValueResolver.java:73`). So a file reads back as the graph it
   was written from, with nothing lost, only if each Float and Decimal in the graph holds the value its name writes,
   as decision 14 requires. Floats do. Every Float that `ModelRepository` creates goes through
-  `FloatCoreInstance.canonicalizeBigDecimal` (`SimplePrimitiveCoreInstances.java:56`, `FloatCoreInstance.java:29`),
+  `FloatCoreInstance.canonicalizeBigDecimal` (`SimplePrimitiveCoreInstances.java:56`, `FloatCoreInstance.java:29`;
+  the branch named below moves its code to `NumberTools.canonicalizePureFloat`),
   and its name is the result's plain string, with at least one fractional digit and no other trailing zero: it
   writes the value exactly, and equal numbers share one name (verified on JDK 8, 11, 17, 21, and 25). Decimals with
   a negative scale did not. A Decimal keeps the `BigDecimal` it is given (`SimplePrimitiveCoreInstances.java:51`),
