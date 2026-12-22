@@ -1,6 +1,6 @@
 # Plan: PELT consistency checks
 
-Status: proposal, 2026-10-15, revised 2026-12-10.
+Status: proposal, 2026-10-15, revised 2026-12-22.
 Prerequisites: [byte-identical PELT files](2026-10-15-pelt-byte-identity.md), through its Phase 3, whose
 conformance corpus this plan's Phase 1 adds to, and the compiler fixes that the byte-identity plan's Phase 2 calls
 for, which belong to a separate plan; and
@@ -264,13 +264,9 @@ and big-endian integers. It starts with the summary, uncompressed, so the fast p
 file, whether from a directory or from a jar, where reading the start of an entry inflates little more than that
 start. The details follow, compressed as module metadata is, with the canonical encoder that the byte-identity
 plan's [Phase 5](2026-10-15-pelt-byte-identity.md#phase-5-adopting-the-canonical-encoder) adopted on 2026-12-10
-([#1413]). As the byte-identity plan's
-[F2](2026-10-15-pelt-byte-identity.md#f2-an-uncompressed-counterpart-for-every-compressed-file) requires of every
-compressed file, the extension states the file's uncompressed counterpart and its envelope rule. Like module
-metadata, with its versions 2 and 3, the format has two versions from the start: version 1, with the details
-uncompressed, and version 2, the default, with them compressed, so the header tells the two apart. A version 2 file's
-counterpart is the same file with version 1 in its header and its details inflated. Its envelope rule: compressed
-details are exactly one raw deflate stream, ending at the end of the file.
+([#1413]). They are exactly one raw deflate stream, which ends at the end of the file. The format starts with one
+version, unlike module metadata, whose versions 2 and 3 differ only in compression: since the encoder is canonical,
+files compare by their bytes as they are, and none needs a version without compression.
 
 A path method goes on `FilePathProviderExtension` as a default method, to keep the interface compatible.
 

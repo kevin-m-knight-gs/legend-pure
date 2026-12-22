@@ -11,6 +11,8 @@ and its encoder and the switch of the compressing extensions to it were merged o
 encoder's specification is in Phase 0's document. On 2026-12-14, decisions 10, 11, and 13 were made, on the digest
 encoding, on Float and Decimal in the serializable form, and on the text encoding, each as Phase 0's draft has it.
 On 2026-12-18, decision 11 was revised: the serializable form holds canonical numerals, and the draft now says so.
+On 2026-12-22, F2, an uncompressed counterpart for every compressed file, was retired, since the canonical encoder
+leaves nothing that needs one.
 
 ## Goal
 
@@ -179,8 +181,10 @@ Serializing is generating and encoding, and deserializing is decoding:
 - **An encoder rejects a serializable form that its version cannot represent.** It never drops any part of it.
   Metadata V1 dropped dependencies until [#1419], and until [#1421], the element versions would have dropped the
   source ID of an instance from a source other than the element's.
-- **For files written with the same versions, serializable forms are equal exactly when uncompressed counterparts
-  are** (F2). Phase 2's round-trip tests check this.
+- **For files written with the same versions, serializable forms are equal exactly when the files are,** since a
+  payload is a function of its form (F1), and its compressed bytes are a function of the payload. Compressed files
+  that releases before [#1413] wrote are the exception: their bytes can differ where their forms are equal. Phase 2's
+  round-trip tests check the rule.
 
 **The serializable form has no version.** It leaves the process only through encodings that carry their own
 versions: file headers, the string index version in payloads, digest prefixes, and the corpus release. Decoding
@@ -226,7 +230,8 @@ them, and they are never serialized with the element. Comparisons can pair a ser
   other elements, a comparison also covers what other elements contribute.
 - **Projections.** A comparison or a digest may set parts of the serializable form aside, such as source
   information. A projection is defined on the serializable form, never on bytes.
-- **Content digests,** which agree whatever format versions wrote a file.
+- **Content digests,** which agree whatever format versions wrote a file. They are never computed over a file's
+  bytes, compressed or not, so they agree even where files are not byte-identical, as with existing binaries.
 
 **The content digest** of an element file is SHA-256 over the ASCII bytes `pelt-content-1`, a zero byte, and the
 element's serializable form in the *digest encoding*. The digest encoding is part of the specification (Phase 0).
@@ -283,43 +288,30 @@ With F1 in place, compression is the only remaining source of difference, and it
 extensions. Serializable forms do not make F1 unnecessary: generic tools on raw files (G4), builds without
 needless rewrites (G5), and byte comparison with other writers (G2) all need the bytes themselves to be canonical.
 
-### F2. An uncompressed counterpart for every compressed file
+### F2. Retired: an uncompressed counterpart for every compressed file
 
-Compression stays internal to the serializer extensions. Each compressing extension's specification states two
-things:
+Retired on 2026-12-22. It keeps its number, so that F3 keeps its own, and its definition, since the account of the
+options and the gate below uses the term.
 
-- **The uncompressed counterpart of each of its files.** Element V2 deflates element V1's payload, and metadata V3
-  deflates metadata V2's, so the counterpart of an element V2 file is the file that element V1 writes for the same
-  serializable form, and likewise for metadata. A compressing version added later, or a new kind of file with
-  compressed parts, states its counterpart the same way.
-- **Its envelope rule.** For element V2 and metadata V3, the payload must be exactly one raw deflate stream
-  (RFC 1951) ending exactly at the end of the file, with no trailing bytes. Readers stop at the end of the deflate
-  stream and would not notice trailing bytes otherwise, so the extension's tests check the rule, and so does every
-  implementation's run of the corpus (Phase 3).
+F2 required each compressing extension to state the *uncompressed counterpart* of each of its files: the file that
+a version without compression writes for the same serializable form, as element V1 does for element V2, and metadata
+V2 for metadata V3. So every compressed format needed a second version, without compression. Counterparts were for
+comparing bytes where compressed bytes depended on the environment: until an encoder was chosen, and permanently
+under Option 5. The canonical encoder ([#1413]) makes compressed files comparable themselves, and nothing else needs
+counterparts:
 
-**No canonical form of its own is needed.** Files are compared in two ways, and neither needs one:
+- **Files written with the same versions** compare by their bytes.
+- **All other files,** such as those written with different versions, or compressed with zlib by earlier releases,
+  compare by serializable form or by content digest (F0).
+- **Bytes after the end of a deflate stream,** which readers do not notice, show when a file is decoded, encoded
+  again, and compared with the original (Phase 2).
+- **A writer without the canonical encoder,** if decision 4 allows one, is tested by inflating its payloads and the
+  corpus's, and comparing those (Phase 3).
 
-- **By serializable form,** whatever format versions wrote them (F0). For files written with the same versions,
-  equal serializable forms mean equal uncompressed counterparts (F1).
-- **By bytes,** for files written with the same versions, once byte identity holds.
-
-Where raw bytes must be compared without byte identity, compare uncompressed counterparts, which F1 makes
-canonical. Phase 2 checks determinism across environments with builds written with element V1 and metadata V2, and
-the corpus's expected bytes are those versions' files (Phase 3). When two files with equal serializable forms
-differ in their bytes, decompressing them shows whether the difference lies in compression. That stays a
-diagnostic in the compressing extensions' own tooling, not a form with digests and interface methods of its own.
-
-**If the plan settles at Option 5,** files stay compressed with stock deflate, and one addition becomes necessary,
-for G5: each compressing extension exposes its decompressed payload, through a default method on each extension
-interface that returns the payload unchanged for extensions that do not compress. `FileSerializer` writes through
-`FileWriteTools.writeIfModified`, a byte-comparing utility in `legend-pure-m4` that the code generators, `.par`
-archives, and PCT reports share. The comparison belongs in `FileSerializer`, since m4 cannot see the serializer
-extensions: a `FileWriteTools` overload takes an equivalence test, and `FileSerializer` passes one that compares
-bytes first, and decompressed payloads only when the bytes differ. Nothing else needs the method, so it is added
-only then.
-
-**Digests of content** are content digests (F0), never computed over a file's bytes, compressed or not. They agree
-whatever format versions wrote the files, and even where files are not byte-identical, as with existing binaries.
+**What stays** is how a compressing extension is specified: its payload before compression, and that a file holds it
+as exactly one raw deflate stream (RFC 1951), which ends exactly at the end of the file. For element V2, the payload
+is element V1's, and for metadata V3, metadata V2's. A new format, or a new version of one, needs no version without
+compression.
 
 ### F3. Graph-to-content rules, for a second compiler
 
@@ -532,7 +524,7 @@ built, and the decision follows the numbers.
 
 **How it works.** The compressing extensions keep using stock deflate. Files are compared by serializable form,
 or, where raw bytes are wanted, by their uncompressed counterparts (F2). Each compressing extension also exposes
-its decompressed payload, so that `FileSerializer` can compare payloads before rewriting a file (F2).
+its decompressed payload, so that `FileSerializer` can compare payloads before rewriting a file.
 
 **Add-ons:**
 
@@ -721,10 +713,10 @@ measurement confirms. Option 1 is the likely one, but Option 4 is measured first
    against today's level-7 deflate, together with the jar investigation and the byte breakdown that Option 3
    needs. This runs in parallel with the foundations, and if Option 4 is within the tolerances, no encoder is
    built.
-2. **Build F0, F1, and F2, and check the compiler's determinism (F3).** They are required whatever the encoder
-   decision. Together they already meet G1 and G3, and G2 by comparing uncompressed counterparts. That is Option 5
-   without its one addition for G5: the interim state while the encoder is decided, and the baseline that the
-   measurements compare against. G9 also needs F3's written rules, which follow in Phase 6.
+2. **Build F0 and F1, and check the compiler's determinism (F3).** They are required whatever the encoder decision.
+   Together they meet G1 and G3, and G2 by comparing uncompressed counterparts. That is Option 5 without its one
+   addition for G5: the interim state while the encoder was decided, and the baseline that the measurements compare
+   against. F2 was part of this step until it was retired. G9 also needs F3's written rules, which follow in Phase 6.
 3. **Prototype Option 1 only if Option 4 falls short,** and measure it the same way. Option 4 fell short on size
    in directories, and the prototype is measured: with zlib's level-7 matching settings, its files are smaller
    than today's, in jars and in directories, and it serializes and loads in the same time
@@ -764,8 +756,8 @@ Write `docs/reference/pelt-format.md` as a normative description of the current 
 1. the serializable forms (F0): of elements, with the value rules in section 5, and of module metadata; how they
    grow; the digest encoding; and a text encoding of each, which the corpus uses (Phase 3),
 2. primitives and the string index (V3),
-3. each serializer extension: its payload format; whether and how it compresses; and, if it compresses, its
-   uncompressed counterpart and its envelope rule (F2),
+3. each serializer extension: its payload format; whether and how it compresses; and, if it compresses, that a file
+   holds exactly one deflate stream, which ends at the end of the file,
 4. file layout (path provider V1), including the file-name hash,
 5. reference ID syntax (V1), including the escapes in keys
    ([section 5](#5-other-details-a-specification-has-to-pin-down)).
@@ -775,7 +767,7 @@ serializable forms. It comes in Phase 6.
 
 Exit: someone can write a decoder, an encoder, and the content digest from the document alone. Phase 6 tests that.
 
-**Status (2026-12-18):** drafted on 2026-11-20, on branch `serialization/pelt_format`, with the strings document's
+**Status (2026-12-22):** drafted on 2026-11-20, on branch `serialization/pelt_format`, with the strings document's
 decisions 1 (for serialization), 9, and 10, and decision 6. Its digest encoding, its rule that Float and Decimal
 numerals compare as written, and its text encoding were proposals until 2026-12-14, when decisions 10, 11, and 13
 adopted them. Two reviews, on 2026-11-21, corrected it, and a third, on 2026-11-22, corrected it and added test
@@ -791,8 +783,9 @@ string index, names outside ASCII written as file names, and dependencies that m
 check. On 2026-12-18, after [#1420] and [#1422], so were its departures 6 and 9: reference usages that tie, which kept
 the order in which they were added, and property names that the syntax of reference IDs does not allow. The same day,
 decision 11 was revised, so its section 5.1 now allows only canonical numerals, and its item 8, on the Java classes
-for Float, Decimal, and Integer values, is not a departure. None is left. It stands on its own and cites no plan,
-since the plans may never be merged.
+for Float, Decimal, and Integer values, is not a departure. None is left. On 2026-12-22, after F2 was retired, it
+stopped defining uncompressed counterparts. It stands on its own and cites no plan, since the plans may never be
+merged.
 
 - **Checked against the files.** A reader and writer written in Python from the draft alone decoded every element
   and module metadata file of the 5.112.1 platform and pure jars and of 142 legend-engine jars at 5.3.1-SNAPSHOT,
@@ -843,7 +836,7 @@ since the plans may never be merged.
   legend-sdlc, and legend-shared never call `GraphPath.parse`, and every reference ID in the platform, pure, and
   engine files follows the draft's sections 9.1 and 9.2 (verified), so no fix rejects an ID that a writer wrote.
 
-### Phase 1: serializable-form tooling (F0, F2)
+### Phase 1: serializable-form tooling (F0)
 
 Phase 2 compares builds with these tools, so they come first. They compare values as `Value` does, which is right for
 canonical numerals (section 5), so this phase waits for nothing.
@@ -853,7 +846,6 @@ canonical numerals (section 5), so this phase waits for nothing.
   since the name could be read as a kind of element.
 - **A utility** that dispatches on signature and version to decode files and compute content digests. It needs no
   new dependencies.
-- **Envelope validation** for the compressing extensions (F2), in their tests and their own tooling.
 - **A comparison tool** that takes two directories or jars and reports PELT files that are missing on one side, or
   whose bytes differ. For those, it compares versions and serializable forms, and reports whether the content
   differs or only its encoding.
@@ -891,21 +883,21 @@ Exit: two builds can be compared by serializable form in any environment, whatev
     each element's serializable form in memory, as the read side already does.
 - **Add round-trip tests.** For every file in builds of a fixed set of modules (platform, one DSL module, and
   relational, as in Phase 3), decode, encode again with the same versions, and compare the result with the file.
-  Stock deflate is repeatable in one environment (section 1.2), so this works for every file that a test build
-  writes, and it proves that the encoding, envelope included, is a function of the serializable form alone. For
-  element files, also check that the serializable form decoded from each file equals the one generated from the
-  graph.
-- **Check the compiler's determinism.** Compare content digests, which depend only on the compiled graph, and the
-  files of builds written with element V1 and metadata V2, which add the encoding (F2), across two kinds of builds
-  of the same modules. Content digests can be computed in memory, and where they differ, the structural diff shows
-  where. Builds with those versions compare with `sha256sum` and `diff`, and Phase 4 measures the same builds for
-  Option 4:
+  This shows that the encoding, compression included, is a function of the serializable form alone, and that nothing
+  follows a file's deflate stream, which readers would not notice. For element files, also check that the
+  serializable form decoded from each file equals the one generated from the graph.
+- **Check the compiler's determinism,** and the encoding's with it. Compare content digests, which depend only on
+  the compiled graph, and files written with the default versions, which add the encoding, compression included,
+  across two kinds of builds of the same modules. Content digests can be computed in memory, and where they differ,
+  the structural diff shows where. Files compare with `sha256sum` and `diff`, and Phase 1's comparison tool tells a
+  difference in content from one in encoding alone:
   - *repeated builds in one environment,* which catch run-to-run variation, such as iteration over identity-hashed
     collections;
   - *builds across Linux, Windows, and macOS with JDK 11, 17, 21, and 25,* which catch dependence on the
     environment, such as file listing order.
 
-  Any difference goes to a separate plan for fixing the compiler.
+  Any difference in content goes to a separate plan for fixing the compiler. A difference in encoding alone is a bug
+  in a serializer or in the canonical encoder, and is fixed here.
 - **Reject unpaired surrogates, path segments outside ASCII, case-only path collisions, and Windows device names,**
   each after its scan of existing models, the last two if decision 7 takes the recommended error (see
   [section 5](#5-other-details-a-specification-has-to-pin-down)). Device names are rejected in module names as
@@ -920,8 +912,8 @@ Exit: two builds can be compared by serializable form in any environment, whatev
   them, so the hash lives with the format that fixes it. No file name changes. Done and merged on 2026-12-10, ahead
   of the rest of this phase ([#1414]).
 
-Exit: serializable forms, and builds written with element V1 and metadata V2, are identical across repeated builds
-and across the matrix, or every difference is recorded for the compiler plan.
+Exit: serializable forms, and files written with the default versions, are identical across repeated builds and
+across the matrix, or every difference is one in content, recorded for the compiler plan.
 
 ### Phase 3: conformance corpus, first version
 
@@ -932,10 +924,11 @@ and across the matrix, or every difference is recorded for the compiler plan.
   - empty and large collections,
   - string indexes large enough to need 1-, 2-, 3-, and 4-byte IDs,
   - large node counts.
+- **Versions:** the default versions for every case, and for a few cases, element V1 and metadata V1 and V2 as well.
+  Earlier releases wrote those by default, so readers must still read them.
 - **Each case provides:**
   - the Pure sources it was compiled from,
   - the compiled files,
-  - their uncompressed counterparts, as element V1 and metadata V2 write them (F2),
   - their serializable forms, in the text encoding (Phase 0),
   - their content digests.
 - **Packaging:** a versioned zip, published as a Maven artifact (for example `legend-pure-pelt-conformance`) and
@@ -944,23 +937,22 @@ and across the matrix, or every difference is recorded for the compiler plan.
 - **Licensing:** the corpus redistributes Pure sources and the files compiled from them, so it is licensed under
   Apache 2.0. The zip carries its own LICENSE and NOTICE, since it travels without the POM. It contains only
   Apache-licensed sources; proprietary models never enter it, even when Phase 4 measures them.
-- **Tests every implementation runs,** where `uncompressed` is a file's uncompressed counterpart, `dump` its
-  serializable form in the text encoding, and `digest` its content digest. `encode` writes with the uncompressed
-  versions, and `counterpart` and `validate` belong to the compressing extension under test:
+- **Tests every implementation runs,** where `dump` is a file's serializable form in the text encoding, `digest` is
+  its content digest, and `write` writes a form with the versions that wrote the file:
 
   | Test | Checks |
   |---|---|
   | `decode(file) == dump` | The reader, decompression included |
   | `contentDigest(dump) == digest` | The digest encoding |
-  | `counterpart(file) == uncompressed` | Decompression |
-  | `encode(dump) == uncompressed` | The writer's uncompressed output |
-  | `counterpart(write(dump)) == uncompressed` | The writer, end to end |
-  | `validate(write(dump))` | The compressing extension's envelope rule |
+  | `write(dump) == file` | The writer, compression included |
 
-  A compiler additionally runs `generate(compile(sources)) == dump` for every file of each case, and, once it has
-  an encoder, `compile(sources) == uncompressed` for every file, written with the uncompressed versions. The
-  second becomes `compile(sources) == file` once the canonical encoder is adopted. Platform's own sources are the
-  largest single test.
+  A writer without the canonical encoder, if decision 4 allows one, runs `inflate(write(dump)) == inflate(file)` in
+  place of the last. There, `inflate` gives a file's header and its inflated payload, and fails unless the deflate
+  stream ends at the end of the file.
+
+  A compiler additionally runs `generate(compile(sources)) == dump` for every file of each case, and, once it has a
+  writer, `compile(sources) == file`, written with the same versions. Platform's own sources are the largest single
+  test.
 
 ### Phase 4: measurements, encoder prototype, and decision gate
 
@@ -1011,10 +1003,10 @@ The gate chose Option 1, with the level-7-like setting, on 2026-11-20.
   the encoder is frozen.
 - **The compressing extensions switch encoders.** That covers `ConcreteElementSerializerV2`,
   `ModuleMetadataSerializerV3`, and any other extension that compresses.
-- **The corpus's compiled files come from the canonical encoder,** and every implementation's tests add
-  `write(dump) == file`.
+- **The corpus's compressed files come from the canonical encoder,** so `write(dump) == file` checks a writer's
+  compression too (Phase 3).
 - **A canonicality check** decodes a file, encodes its serializable form again, and compares the result with the
-  file. That checks the envelope rule as well.
+  file. That also shows whether anything follows the file's deflate stream.
 - **`FileSerializer` keeps comparing bytes** before rewriting a file. The first build after the switch rewrites
   each compressed file once, so output becomes byte-identical without a clean build.
 
@@ -1068,9 +1060,8 @@ critical path for the invariant.
 - **The invariant holds from here on:** byte identity, since the gate chose Option 1. A change that breaks it is a
   bug, and the checks below catch it.
 - **Any format change, new version, or new kind of PELT file** comes with its specification, the serializable form
-  it encodes or any additions to it, the uncompressed counterpart of any file it compresses (F2), and its corpus
-  entries, in the same PR. Under byte identity, a new compressing extension uses a specified, frozen encoder, as
-  in Option 1.
+  it encodes or any additions to it, and its corpus entries, in the same PR. Under byte identity, a new compressing
+  extension uses a specified, frozen encoder, as in Option 1, and needs no version without compression (F2).
 - **The Java build runs the corpus tests,** and the determinism checks keep running.
 
 ## 8. Backward compatibility

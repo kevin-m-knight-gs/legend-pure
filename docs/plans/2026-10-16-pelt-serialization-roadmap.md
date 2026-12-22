@@ -1,6 +1,6 @@
 # PELT serialization plans: roadmap
 
-Status: 2026-10-16, last updated 2026-12-18.
+Status: 2026-10-16, last updated 2026-12-22.
 
 Three plans change PELT serialization. A fourth document sets out options for handling strings across platforms
 and languages: some of its decisions become rules in the byte-identity specification, and the rest reach beyond
@@ -31,8 +31,9 @@ how they depend on each other, the rules they share, and the order to do them in
   are compressed as module metadata is, with the canonical encoder that byte identity's Phase 5 adopted
   ([#1413]). They also depend on the versions plan's Phase 2 (below).
 - **The versions plan:** Phase 1, now done, depended on nothing. Phase 2 adds to byte identity's specification,
-  so it waits for that specification to be merged. Phase 3 needs two new metadata versions, an uncompressed one
-  and a compressed one, since byte identity keeps both kinds of metadata in use (its F2).
+  so it waits for that specification to be merged. Phase 3 needs one new metadata version. It needed two until
+  2026-12-22, when byte identity retired its F2, under which every compressed format also had a version without
+  compression.
 - **The strings document depends on none of the plans, and they wait for it only in text.** It agrees with byte
   identity's decisions 6 and 7, and decision 7 now covers Windows device names as it recommends. Its decision 10,
   made on 2026-11-20, makes path segments outside ASCII a build-time error in path provider V1. Byte identity's
@@ -66,8 +67,8 @@ how they depend on each other, the rules they share, and the order to do them in
    carries it. Version records do not, since most modules have none, so they go in the manifest, which readers
    read anyway.
 3. **New versions and new kinds of file** come with their specification, the serializable form they encode or any
-   additions to it, the uncompressed counterpart of any file they compress, and their conformance-corpus entries,
-   in the same PR, and keep the byte-identity invariant (byte identity's Phase 7).
+   additions to it, and their conformance-corpus entries, in the same PR, and keep the byte-identity invariant (byte
+   identity's Phase 7). A format that compresses needs no version without compression.
 4. **Phase the code, not the format.** Binaries outlive the release that wrote them, so a format's first release
    writes every field the plan needs, even fields that nothing reads yet. Checks and readers can come in phases.
 5. **Fail early, in a fixed order.** When modules load:

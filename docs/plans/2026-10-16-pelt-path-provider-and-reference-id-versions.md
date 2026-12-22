@@ -1,6 +1,6 @@
 # Plan: more than one path provider or reference ID version
 
-Status: proposal, 2026-10-16, revised 2026-12-10. This plan merges two earlier ones, on path provider versions
+Status: proposal, 2026-10-16, revised 2026-12-22. This plan merges two earlier ones, on path provider versions
 (2026-10-15) and on reference ID versions (2026-10-16), which shared their mechanism. Phase 1 is done: its four
 fixes are merged ([#1371], [#1372], [#1373], and [#1398]). Phase 2 adds to the PELT specification, now a reviewed
 draft, so it can be done once that draft is merged. Phase 3 waits until a second version of either extension is
@@ -188,10 +188,11 @@ were written with V1.
 - `ModuleManifest` gains a list of version records, each an extension name and a version, sorted by name. Only
   versions other than 1 are listed, so for most modules the list is empty. Two names are defined: one for the path
   provider, and one for reference IDs.
-- New metadata serializer versions write the list as part of the manifest: an uncompressed one, and a compressed
-  one that deflates it (see the costs below). Metadata V1 to V3 cannot hold it: they write a manifest only if its
-  list is empty, and reading any of them gives an empty list.
-- A manifest uses a new metadata version only when its list is not empty. Otherwise, it is written exactly as
+- A new metadata serializer version writes the list as part of the manifest, which it compresses as V3 does.
+  Metadata V1 to V3 cannot hold the list: they write a manifest only if its list is empty, and reading any of them
+  gives an empty list. For the other kinds of metadata file, the new version is the same as V3, and writers do not
+  use it.
+- A manifest uses the new metadata version only when its list is not empty. Otherwise, it is written exactly as
   today.
 - Readers read the manifest at the frozen location, then follow its records: the path provider version for the
   module's other files, and the reference ID version for its IDs ([section 7](#7-reading)).
@@ -216,14 +217,9 @@ name instead of another metadata version.
 
 - **A metadata version that manifests use only sometimes.** The usual rule, that writers use the default version,
   no longer holds for manifests: a writer uses the default metadata version unless the manifest has records, and
-  then the lowest version at or above the default (compressed, if the default compresses) that can hold them. A
-  caller that asks for an older version than the manifest needs gets an error. The new versions must never become
-  the default, as they would today as soon as they are loaded ([Phase 3](#phase-3-record-versions-and-honor-them)).
-- **Two new metadata versions, not one.** The byte-identity plan keeps uncompressed and compressed metadata both
-  in use: under its F2, V2 is V3's uncompressed counterpart, and its determinism checks and its corpus use V2. So
-  the list goes into a new uncompressed version, and a new compressed version deflates it, as V3 deflates V2. For
-  the other kinds of metadata file, the new versions are the same as their predecessors, and writers keep using
-  the predecessors.
+  then the lowest version at or above the default that can hold them. A caller that asks for an older version than
+  the manifest needs gets an error. The new version must never become the default, as it would today as soon as it
+  is loaded ([Phase 3](#phase-3-record-versions-and-honor-them)).
 - **Coupling.** The metadata format now carries values that belong to other extensions. It holds them as opaque
   names and numbers, so the coupling is small.
 
@@ -466,9 +462,9 @@ R4 keeps self-describing IDs open, if a later version ever has to reach generate
 
 - `FileSerializer` computes the recorded path provider version ([section 4](#4-what-a-module-records)) when it
   writes a module's manifest. It writes the manifest in the default metadata version unless the manifest has
-  records, and then in the lowest version at or above the default (compressed, if the default compresses) that can
-  hold them. It takes which metadata versions compress, and which can hold records, from a fixed table, as the
-  builder takes the versions it refuses as defaults ([Phase 3](#phase-3-record-versions-and-honor-them)):
+  records, and then in the lowest version at or above the default that can hold them. It takes which metadata
+  versions can hold records from a fixed table, as the builder takes the versions it refuses as defaults
+  ([Phase 3](#phase-3-record-versions-and-honor-them)):
   `ModuleMetadataSerializerExtension` declares only methods that serialize and deserialize
   (`ModuleMetadataSerializerExtension.java:27` to `:59`), and no interface gains a method.
 - `ModuleMetadataGenerator` builds manifests without records, as now. `FileSerializer` adds them as it writes.
@@ -535,33 +531,32 @@ Output does not change.
 
 This starts when a new version of either extension is wanted, and ships with that version, or before it.
 
-- `ModuleManifest` gains the list of version records. Two new metadata versions carry it, an uncompressed one and
-  a compressed one that deflates it, and come with their specification, the records' addition to the manifest's
-  serializable form, the compressed version's uncompressed counterpart, and conformance-corpus entries, as the
+- `ModuleManifest` gains the list of version records. A new metadata version carries it, and comes with its
+  specification, the records' addition to the manifest's serializable form, and conformance-corpus entries, as the
   byte-identity plan requires of every new version. Metadata V1 to V3 refuse to write a manifest with records.
-- The new metadata versions never become the default of a serializer that also holds an earlier version. A
+- The new metadata version never becomes the default of a serializer that also holds an earlier version. A
   serializer built without a default takes the newest loaded version (`ExtensibleSerializer.java:142`), and no
   writer sets one: `PureCompilerBinaryGenerator.java:313`, `FSPeltPureGraphCache.java:92`,
   `FSPeltGraphLoaderHybridPureGraphCache.java:134`, `JavaStandaloneLibraryGenerator.java:190`, and
-  `JavaCodeGeneration.java:457`, which `legend-pure-maven-generation-java` runs. Once loaded, the new versions would
+  `JavaCodeGeneration.java:457`, which `legend-pure-maven-generation-java` runs. Once loaded, the new version would
   then write every metadata file, and earlier readers would reject every module. So `ModuleMetadataSerializer`'s
-  builder never takes a new version as its default while it holds an earlier one. It checks in
+  builder never takes the new version as its default while it holds an earlier one. It checks in
   `build(Iterable, int)` (`ModuleMetadataSerializer.java:328`), which sees every extension the builder holds, since
   `build()` is final (`ExtensibleSerializer.java:136`) and a caller may set the default before adding extensions.
   That method receives only the resolved version, and `AbstractBuilder` keeps whether one was set in a private
   field (`ExtensibleSerializer.java:100`), so the builder records that itself, in overrides of `setDefaultVersion`,
   which `withDefaultVersion` calls (`ModuleMetadataSerializer.java:315` to `:317`), and `clearDefaultVersion`
-  (`ExtensibleSerializer.java:126` and `:131`). When it holds an earlier version, it refuses a new version set as
-  the default, and when no default is set, it takes the newest loaded version other than the new ones, version 3
-  when all are loaded. A builder that holds only new versions, as their own tests build, takes the newest, so that
-  those tests can extend `AbstractTestModuleMetadataSerializerExtension`, which expects a builder's one extension
+  (`ExtensibleSerializer.java:126` and `:131`). When it holds an earlier version, it refuses the new version set
+  as the default, and when no default is set, it takes the newest loaded version other than the new one, version 3
+  when all are loaded. A builder that holds only the new version, as its own tests build, takes it, so that those
+  tests can extend `AbstractTestModuleMetadataSerializerExtension`, which expects a builder's one extension
   to be its default (`AbstractTestModuleMetadataSerializerExtension.java:46`). `TestModuleMetadataSerializer`,
   which expects the newest loaded version to be the default (`TestModuleMetadataSerializer.java:74`), then expects
   version 3. The choice stays in the builder: the extensions cannot decline to be the default themselves, since
   `SerializerExtension` declares only `version()` (`SerializerExtension.java:19`), and no interface gains a method
   ([section 10](#10-compatibility)). A writer that wants version 2 sets it as the default, and gets the new
-  uncompressed version for a manifest with records; one that passes version 2 to `serializeManifest`
-  (`ModuleMetadataSerializer.java:52`) gets an error. The tests below run with the new versions loaded, and with
+  version for a manifest with records; one that passes version 2 to `serializeManifest`
+  (`ModuleMetadataSerializer.java:52`) gets an error. The tests below run with the new version loaded, and with
   default metadata versions 2 and 3.
 - Reference ID providers default to the newest loaded version too (`ReferenceIds.java:275`), as path providers do
   ([section 1](#1-where-we-are)). So a new version of either, once loaded, is what every writer above uses. Every
@@ -631,7 +626,7 @@ Exit: a new version of either extension can ship.
 - **Phase 3's API changes are additive:** the list of version records on `ModuleManifest`, module-scoped methods on
   `FileDeserializer`, and per-target versions on `ModuleBackReferenceMetadata`, with its module-level version kept
   as the default. Phase 3 also deprecates `FilePathProvider`'s manifest methods that take a version
-  ([section 7](#7-reading)), and `ModuleMetadataSerializer`'s builder refuses a new version as its default when it
+  ([section 7](#7-reading)), and `ModuleMetadataSerializer`'s builder refuses the new version as its default when it
   holds an earlier one, which no caller in legend-pure or legend-engine meets, since none sets a default metadata
   version. No interface gains a method.
 
@@ -642,8 +637,9 @@ Exit: a new version of either extension can ship.
 2. **The records:** a list of named records (recommended), or one field per extension.
 3. **What a module records for the path provider:** the lowest version that gives the same names (recommended), or
    the version it was written with.
-4. **New metadata versions:** settled by the byte-identity plan's decision 1, made on 2026-11-20: an uncompressed
-   version and a compressed one ([section 3](#3-recording-versions-in-the-manifest)).
+4. **New metadata versions:** settled on 2026-12-22: one, which compresses as V3 does
+   ([section 3](#3-recording-versions-in-the-manifest)). Until then there were to be two, the other without
+   compression, because the byte-identity plan's F2, now retired, required it.
 5. **Back-reference files:** in their target's version (recommended), with two versions per file, or with one
    version per dependency closure.
 6. **When the back-reference check runs:** as elements load, with the consistency checks finding version skew
