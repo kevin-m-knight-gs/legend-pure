@@ -1,9 +1,10 @@
 # Decimals in the compiled graph: a proposal
 
-Status: option 3.2 was chosen on 2026-12-22 and implemented the same day, on branch `serialization/decimal_exponents`,
-which is not yet merged. Section 3.5 records what was decided with it and what the implementation does. Where a decision
-differs from what was proposed, the text now gives the decision. Elsewhere this is still the proposal: "today" means
-before that change, and line references are to the code before it.
+Status: option 3.2 was chosen on 2026-12-22, implemented the same day, and merged on 2026-12-23 ([#1424], at
+`a58237a8d`). Section 3.5 records what was decided with it and what the implementation does. Where a decision differs
+from what was proposed, the text now gives the decision. Elsewhere this is still the proposal: "today" means before that
+change, and line references are to the code before it, at `eccb6f4b6`. Section 10, on what could be done about extremely
+long names later, was added on 2026-12-23.
 
 The proposal, of 2026-11-28, was revised twice the same day, once on 2026-11-29, and once on 2026-11-30. The first
 revision set out in full an option that keeps negative scales (section 3.2), discussed what forbidding them gives up
@@ -18,8 +19,8 @@ that engine's readers of names (section 9, item 6). On 2026-12-14, the byte-iden
 2026-12-18 it was revised: the serializable form holds canonical numerals. What this document says of that decision was
 updated each time, and the revision settled section 9's item 2.
 
-The proposal offers the rule that the [roadmap](2026-10-16-pelt-serialization-roadmap.md)'s item 1 calls for, chosen
-outside the serialization plans, to meet the [byte-identity plan](2026-10-15-pelt-byte-identity.md)'s decision 14 for
+The proposal offers the rule that the [roadmap](2026-10-16-pelt-serialization-roadmap.md) called for, chosen outside
+the serialization plans, to meet the [byte-identity plan](2026-10-15-pelt-byte-identity.md)'s decision 14 for
 Decimals. Related: that plan's
 [section 5](2026-10-15-pelt-byte-identity.md#5-other-details-a-specification-has-to-pin-down) and
 [F3](2026-10-15-pelt-byte-identity.md#f3-graph-to-content-rules-for-a-second-compiler), and the draft specification,
@@ -63,7 +64,8 @@ some Floats out of reach. Section 7 proposes exponents beyond a fixed number, K,
 (`1.0E100000`) and for Decimals of scale more than zero (`1E-100000`), written with an encoding like 3.2's. Any K of 15
 or more renames nothing in the sources checked. Beyond K, a Float also holds a different `BigDecimal` in Java, and the
 interpreted engine's `toString`, `format`, and `toDecimal`, which read names, give new results unless they read plain
-numerals instead (section 9, item 6). They have not been adopted (section 9, item 5).
+numerals instead (section 9, item 6). They have not been adopted (section 9, item 5). Section 10 says why they can wait,
+and how extremely long names could be dealt with later, by these exponents or in another way.
 
 ## 1. The problem
 
@@ -317,10 +319,10 @@ classes, whose code for it has not changed since PELT serialization was added, o
   digit string of one character, or of one character repeated, or as the unpaired last character of one written in
   pairs, so no digit follows it, and `BigDecimal` accepts no exponent across a point. A released reader can only
   fail or misread, and this encoding makes it fail.
-- **The serializable form gains a new kind of value, a Decimal with an exponent.** The specification defines a
-  Decimal's canonical numeral apart from a Float's (its section 5.1), so Floats are unaffected. The form grows as its
-  section 5.3 provides for additions: every existing file means the exponent's absence, and the digest and text
-  encodings give the new kind of value a new tag and a new key.
+- **The serializable form holds the exponent in the Decimal's canonical numeral.** The specification defines that
+  numeral apart from a Float's (its section 5.1), so Floats are unaffected. The digest and text encodings write a
+  Decimal as its canonical numeral, so they need no new tag or key. No existing digest or text changes, since no form
+  held an exponent before.
 
 **Writers and earlier readers.** No version is added, so writers keep the versions they write now, and only an
 element that holds a Decimal of negative scale uses the new encoding. Every file without one stays byte for byte as
@@ -445,18 +447,24 @@ Option 3.2, on 2026-12-22, with these decisions:
   value that is not an instance of a class.
 - **A Decimal's scale is any signed 32-bit integer.** This settles section 9's item 3 for Decimals.
 
-The implementation, on branch `serialization/decimal_exponents`, is that of section 3.2: names, the encoding in element
-version 1 and its reader, the parser, `toRepresentation`, `print`, `id`, plain numerals wherever a name or
-`BigDecimal.toString` would have changed what `toString` writes, and the arithmetic that lost scales, with tests in both
-engines. Released readers fail on the encoding as section 3.2 describes, and manifests carry no mark (section 9, item
-4). Section 7's exponents are not part of it (section 9, item 5).
+The implementation, merged on 2026-12-23 ([#1424]), is that of section 3.2: names, the encoding in element version 1 and
+its reader, the parser, `toRepresentation`, `print`, `id`, plain numerals wherever a name or `BigDecimal.toString` would
+have changed what `toString` writes, and the arithmetic that lost scales, with tests in both engines. Readers from
+before it fail on the encoding as section 3.2 describes, and manifests carry no mark (section 9, item 4). Section 7's
+exponents are not part of it (section 9, item 5), but the reader rejects the codes that they would use, so that they can
+come later (section 10.3). The first release after 5.116.0 is the first with these names.
+
+Two things that follow from it were done the same day:
+
+- **The specification,** on branch `serialization/pelt_format`, now has the encoding, the canonical numeral of a Decimal
+  with an exponent, and test vectors.
+- **The content digest** of byte identity's Phase 1, on branch `serialization/pelt_structural_diff` ([#1423], not yet
+  merged), now hashes a Decimal's canonical numeral. It hashed the plain string, which gave `1e3d` and `1000d` one
+  digest.
 
 **Still to do:**
 
-- The specification: the encoding, the Decimal with an exponent in the serializable form, with its digest and text
-  encodings, and the canonical numeral of a Decimal (section 8).
-- The content digest of byte identity's Phase 1, on branch `serialization/pelt_structural_diff`, which writes a
-  Decimal's plain string and so gives `1e3d` and `1000d` one digest.
+- An entry in the conformance corpus, once byte identity's Phase 3 makes one.
 - Wherever the compiled engine makes a Decimal from a Float, a large Float gives a negative scale, since the engine
   reads what `Double.toString` writes: `10000000.0->toDecimal()` is (10, -6) (`CoreHelper.java:609`). The interpreted
   engine gives (100000000, 1). The difference is not new, and `toString` shows it as before: `10000000` in the compiled
@@ -533,7 +541,7 @@ Decimals of negative scale, so either can follow the other later, at the cost of
 | What changes | values of negative scale | names of negative scale | values and names with trailing zeros |
 | Decimals renamed | none | those of negative scale, none in sources checked | those whose names end in a zero after the point (in the second, Float-like form, other than a lone `.0`), and in that form every whole one |
 | Files changed | none | those that hold a renamed Decimal | those that hold a renamed Decimal |
-| Format | unchanged | one encoding added to element version 1, and so to version 2; a new kind of value in the form; perhaps a mark in manifests | unchanged |
+| Format | unchanged | one encoding added to element version 1, and so to version 2; exponents in the canonical numerals of Decimals; perhaps a mark in manifests | unchanged |
 | Scan of existing models | none | to learn which elements earlier readers would reject | before renaming |
 | Bounds to state | the scale's upper bound, and magnitude, within `BigInteger`'s range | the scale: any signed 32-bit integer | as 3.1 |
 | Types in section 2.1 that hold its scales, within their bounds | all | `BigDecimal`, Python, IEEE 754, `bigdecimal` | all |
@@ -575,7 +583,8 @@ limits also put some Floats out of reach. The factory builds every Float from it
 (`FloatCoreInstance.java:29`), so JDK 25 can never create `1.0e-2147483643`, whose numeral would have 2,147,483,646
 characters: whatever the heap, building it fails with "Requested array size exceeds VM limit" (verified with a 64 MB
 heap). And a Float holds its integer part in full, `1.0eN` as an unscaled integer of N + 2 digits at scale 1, so
-`BigInteger` bounds the magnitudes of Floats as it would bound those of Decimals under 3.1 (section 4, item 4).
+`BigInteger` bounds the magnitudes of Floats as it would bound those of Decimals under 3.1 (section 4, item 4). Section
+10 asks when the longest of these names will need a remedy, and what else could serve as one.
 
 3.2 writes an exponent in place of the zeros that a negative scale would need. The same remedy serves here, if short
 names stay plain: an exponent wherever a name has a zero that only places the point would rename `10.0` to `1.0E1`, and
@@ -632,7 +641,8 @@ either repository hold a plain numeral with more than 15, in code or in a string
 legend-engine at `87300aee9cf`). In legend-engine, the checks cover all 8,402 `.pure` files, not only the 2,957 that
 legend-pure compiles (section 1). So any K of 15 or more renames nothing in them. K cannot change later without
 renaming, so it is fixed once. One K for both types names `0.0000000000000001` and `0.0000000000000001d` alike. A larger
-K renames fewer names in models that were not checked, and a smaller one keeps plain names shorter.
+K renames fewer names in models that were not checked, and a smaller one keeps plain names shorter. Section 10.4 gives a
+reason for a K of 323 or more.
 
 **The format.** Element version 1 writes Floats as it writes Decimals (`BaseV1.java:175`), and 3.2's escape works for
 them too: given a Float code without the point bit, followed by an empty digit string, released readers throw, as they
@@ -699,17 +709,18 @@ Under 3.2, as chosen:
 - **Byte identity, section 5 and Phase 2.** Its need for no negative scales gives way to a Decimal with an exponent in
   the serializable form. The rule renames only Decimals of negative scale, so the scan before renaming looked for
   Decimal literals with exponents, which legend-pure and legend-engine do not have (section 1), and Phase 2's item to
-  make Decimals meet decision 14 became the change of section 3.2, with tests. That plan was updated on 2026-12-22.
+  make Decimals meet decision 14 became the change of section 3.2, with tests. That plan was updated on 2026-12-22, and
+  again when the change was merged.
 - **Byte identity, F3 and Phase 6.** Sections 3.2 and 6, with the bounds of section 9, item 3, are the rules for the
   names of Float and Decimal instances that a second compiler must follow.
-- **Byte identity, Phase 0 or a later revision of the specification.** The encoding added to element version 1, the
-  new kind of value in the form, its digest and text encodings, and, if wanted, the mark in the manifests of the
-  modules that use the encoding. The specification's statement that `0x80` never begins a digit string in a
-  conforming file (its section 3.3) gains this exception, and its definition of a Decimal's canonical numeral
-  (section 5.1) gains the exponent.
-- **The roadmap.** The Decimal bullet of its item 1 is settled, and was updated on 2026-12-22. The encoding comes with
-  its specification and a corpus entry, as the roadmap's shared rule 3 asks of new versions, and the mark falls under
-  its shared rules 1 and 5.
+- **Byte identity, Phase 0.** Done on 2026-12-23. The specification has the encoding added to element version 1 (its
+  section 6.2). Its statement that `0x80` never begins a digit string in a conforming file (section 3.3) gained this
+  exception, and its definition of a Decimal's canonical numeral (section 5.1) gained the exponent, which the digest and
+  text encodings follow. The mark in the manifests of the modules that use the encoding would be added there too, if
+  wanted.
+- **The roadmap.** The Decimal bullet of its item 1 was settled on 2026-12-22, and the merge finished it. The encoding's
+  corpus entry, which the roadmap's shared rule 3 asks for, waits for the corpus, and the mark falls under its shared
+  rules 1 and 5.
 - **The versions plan,** if its version records carry the mark: a name for the encoding.
 
 Under 3.1, it would have been instead:
@@ -730,11 +741,12 @@ If section 7's exponents are adopted too, under either rule:
   Decimals beyond K. The scan before renaming looks for both, though the sources checked have none, so under 3.1 a scan
   is needed after all, and Phase 2 gains the change to Float names, with tests.
 - **Byte identity, F3 and Phase 6.** Section 7, with K, joins the rules for names that a second compiler must follow.
-- **Byte identity, Phase 0 or a later revision of the specification.** The escape for Floats, the mark for negative
-  exponents, and the Float with an exponent in the form, with its digest and text encodings. Under 3.1, the Decimal with
-  an exponent comes too, and the specification's section 3.3 gains the exception that 3.2 would bring. The
-  specification's definitions of canonical numerals (section 5.1) would gain exponents beyond K.
-- **The roadmap, item 1.** Its bullet on a rule for Decimal names would cover Float names too.
+- **Byte identity, a later revision of the specification.** The escape for Floats, and the mark for negative exponents
+  (its section 6.2). Its definitions of canonical numerals (section 5.1) would gain exponents beyond K, and the digest
+  and text encodings would follow them. Under 3.1, the Decimal with an exponent would have come too, and the exception
+  that 3.2 brought to section 3.3.
+- **The roadmap.** Its item 4 lists them as work for when it is wanted, and they would come with their specification and
+  corpus entries, as its shared rule 3 asks.
 
 ## 9. Open points
 
@@ -756,6 +768,7 @@ If section 7's exponents are adopted too, under either rule:
      with a 64 MB heap). The error comes when the name is first built (`SimpleDecimalCoreInstance.java:42`). Section 7
      would name it `1E-2147483646`.
    - **Long names.** Without section 7's exponents, `1e-100000d` is named by a numeral of 100,002 characters (verified).
+     Section 10 discusses what to do about these.
    - **Floats.** `BigDecimal` holds the unscaled integer in a `BigInteger`, whose bit length is an `int`, which bounds
      the magnitudes of Floats, since a Float holds its integer part in full (section 7), as it would have bounded those
      of Decimals under 3.1 and 3.3 (section 4, item 4). The specification should state the bounds of Floats too.
@@ -765,10 +778,12 @@ If section 7's exponents are adopted too, under either rule:
 4. **The mark in manifests,** open: whether a module that holds a value written with an exponent also marks its
    manifest, so that earlier readers fail before any element loads rather than on first use: with a name in the versions
    plan's version records, if they come first, or otherwise with a metadata version written for those modules only.
+   [#1424] writes no mark.
 5. **Exponents for long runs of zeros** (section 7), not adopted with 3.2, and open: whether to adopt them, for Floats
    and for Decimals of scale more than zero, and the limit K, which must be at least 15 for nothing in the sources
    checked to be renamed, and which cannot change later without renaming. Without them, only bounds tighter than those
-   of item 3 would keep names to a reasonable length.
+   of item 3 would keep names to a reasonable length. Section 10 recommends leaving this open for now, says what would
+   call for a decision, and suggests a K of at least 323.
 6. **Readers of names in the engines:** settled for Decimals on 2026-12-22, and open for Floats if section 7 is adopted.
    `toString` writes a Decimal's plain numeral, as the proposal recommended, and `toRepresentation`, `print`, and `id`
    the canonical one (section 3.5). `format`'s `%f` and `%.Nf`, and the interpreted engine's `round`, `floor`, and
@@ -779,3 +794,108 @@ If section 7's exponents are adopted too, under either rule:
    `format` would need the plain numeral. For `toDecimal`, reading names would bring the interpreted engine's results
    beyond K, though not below it, to the compiled engine's (section 7). Which results the engines share is for PCT to
    pin.
+
+## 10. Extremely long names, at a future point
+
+This section was added on 2026-12-23, after 3.2 was merged. Nothing needs it now, and nothing else in these plans waits
+for it. It says why extremely long names can wait, what keeps a remedy possible, and what one would take.
+
+### 10.1 The problem
+
+With 3.2, the name of a Decimal of negative scale is short however large the number is. Two kinds of names can still be
+far longer than the literals that they come from: a Float's, when its magnitude is very large or very small, and a
+Decimal's, when its scale is very large. Their length is in the zeros that place the point (section 7), so a literal of
+a dozen characters can have a name of any length, up to Java's limits. Measured with legend-pure's classes at
+`a58237a8d`, on JDKs 11 and 25:
+
+| Literal | Characters in its name | Bytes in element version 1 | The same bytes, deflated | Time to create and name it |
+|---|---|---|---|---|
+| `1.0e300` | 303 | 157 | 12 | under 0.001 seconds |
+| `1.0e100000` | 100,003 | 50,009 | 78 | 0.13 to 0.17 seconds |
+| `1.0e1000000` | 1,000,003 | 500,009 | 513 | 11 to 12 seconds |
+| `1.0e-1000000` | 1,000,002 | 500,008 | 512 | about 0.02 seconds or less |
+| `1e-1000000d` | 1,000,002 | 500,008 | 512 | about 0.02 seconds or less |
+| `1e1000000d` | 9 | 10 | 12 | under 0.001 seconds |
+
+- **Time is the first cost to show.** A Float holds its integer part in full, and `BigDecimal` reads a numeral in time
+  that grows with about the square of its significant length. Loading such a Float from a file reads the numeral again,
+  so it costs as much each time.
+- **Files grow little.** Element version 2, the default, compresses runs of zeros to almost nothing. Only version 1, and
+  whatever holds the numeral as text, such as a corpus dump, holds it in full.
+- **At the extreme, there is no name.** Java cannot build one of more than about two billion characters, and fails with
+  an `OutOfMemoryError` that names no source (section 7, and section 9, item 3).
+
+A name can also be long because its number has many digits. Such a name is about as long as its literal, every digit in
+it says something, and no notation would shorten it much. It is like a long String, and so is the name of a long
+Integer, whose literal cannot have an exponent. This section leaves those aside.
+
+### 10.2 Why it can wait
+
+- **No source checked comes near it.** No name needs more than 15 padding zeros in a Float, or 2 in a Decimal (section
+  7).
+- **The compiled engine cannot use such a Float.** It writes a Float literal into Java as its name
+  (`JavaPurePrimitiveTypeMapping.java:108`), and `javac` rejects a literal that is too large or too small for a `double`
+  (verified on JDKs 11 and 25). The names of the Floats that it accepts need at most 323 padding zeros, as that of
+  `4.9e-324` does. Only the interpreted engine can run a model with a longer one.
+- **Nothing is lost meanwhile.** A long name is exact, and reads back as the value that it names, as decision 14
+  requires.
+
+### 10.3 What keeps a remedy possible
+
+- **The encoding has room.** Readers since [#1424] reject the mark of an exponent after a Float's code, and after a code
+  with the bit `0x04` (`BaseV1.java:231` at `a58237a8d`), and earlier readers fail on it whatever follows (section 7).
+  So element version 1 can gain section 7's encodings at any time, as it gained 3.2's, without a new version, and no
+  released reader would misread them. The specification keeps both codes free for this (its section 6.2).
+- **The form, the digest encoding, and the text encoding need nothing new.** Each holds a number as its canonical
+  numeral, so only the definition of that numeral would change (the specification's section 5.1).
+- **Renaming gets harder with time.** If a value's name changes, so do its element's file and content digest, though its
+  source has not changed, and every other compiler has to change with Java's. A file with the old name would still load,
+  as the same number, but would no longer conform. All this touches only names longer than the limit chosen, and none is
+  known.
+
+### 10.4 Options
+
+- **Leave them.** Only a model with such a literal pays for it.
+- **Bound them.** The compiler rejects a literal whose name would need more than a fixed number of padding zeros, with
+  an error that gives its source. This is the simplest remedy, and it gives Floats the bounds that section 9's item 3
+  asks for. It rejects literals that compile today, so it follows a scan. For Decimals, it would narrow the range of
+  scales chosen on 2026-12-22 (section 3.5). Since no name beyond the bound would then exist, exponents could still come
+  later without renaming anything.
+- **Write exponents beyond K padding zeros,** as section 7 proposes. No number is rejected, and a Float beyond K no
+  longer holds its integer part in full, so its cost in time goes too. The price is what section 7 lists: one more
+  encoding, and readers of names in the interpreted engine that must expect exponents.
+- **Shorten them only in files,** with an encoding for runs of zeros in element version 1. Names, forms, and digests
+  would stay as they are. But version 2's compression already does this, and the cost in time would remain. Not worth
+  doing.
+
+**The limit.** Section 7 finds that any K of 15 or more renames nothing in the sources checked, but if only extremely
+long names are to change, K can be much larger. With a K of 323 or more, every Float whose magnitude a `double` can hold
+keeps its name, and with it every result that section 7 says would change. A name would then have at most a few hundred
+characters more than its number has digits. The same limit suits a bound.
+
+### 10.5 When to take it up, and what it takes
+
+One of two things would call for it:
+
+- **A model that has such a number,** or that pays for one in time.
+- **Rules for compilers** (byte identity's Phase 6). They have to say which Floats a compiler accepts and how each is
+  named, and a second implementation then relies on the answer. So this is the time to settle at least the bounds of
+  Floats, and the last time that a renaming is Java's concern alone.
+
+Until then, byte identity's Phase 3 should leave such numbers out of the conformance corpus, so that the corpus does not
+fix their names.
+
+The work would be:
+
+1. Choose between a bound and exponents, and choose the limit.
+2. Scan existing models for names beyond it. Files show them, since they hold names, and so do sources.
+3. Change what Java creates and names (section 7), or what it rejects. For exponents, also change element version 1's
+   writer and reader, and the interpreted engine's readers of Float names (section 9, item 6).
+4. In the same change, revise the specification's sections 5.1 and 6.2, with test vectors and, once there is a corpus,
+   entries in it (the roadmap's shared rule 3).
+
+**Recommended:** leave these names as they are for now. If only the rules for compilers call for a decision, bound
+Floats, with the limit above. If a model needs such numbers, write exponents, with a K of at least 323.
+
+[#1423]: https://github.com/finos/legend-pure/pull/1423
+[#1424]: https://github.com/finos/legend-pure/pull/1424

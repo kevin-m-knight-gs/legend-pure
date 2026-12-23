@@ -13,7 +13,8 @@ encoding, on Float and Decimal in the serializable form, and on the text encodin
 On 2026-12-18, decision 11 was revised: the serializable form holds canonical numerals, and the draft now says so.
 On 2026-12-22, F2, an uncompressed counterpart for every compressed file, was retired, since the canonical encoder
 leaves nothing that needs one. The same day, the rule for Decimal names was chosen, so decision 14 is settled: a
-Decimal of negative scale is named with an exponent.
+Decimal of negative scale is named with an exponent. That was merged on 2026-12-23 ([#1424]), and the draft now
+specifies it. Phase 1's tools are written, and not yet merged ([#1423]).
 
 ## Goal
 
@@ -90,7 +91,7 @@ Nothing above the extensions knows about compression, and this plan keeps it tha
 | String decomposition | `StringWriterV3.processStrings` splits source paths, import groups, dotted names, package paths, and bracketed strings | A deterministic function of each string, with ASCII delimiters. |
 | Module metadata ordering | Sorted by path, name, or ID with `String.compareTo` (`ModuleManifest.java:479`, `ModuleExternalReferenceMetadata.java:177`, `ElementBackReferenceMetadata.java:290`, `ModuleFunctionNameMetadata.java:175`, `ModuleSourceMetadata.java:380`) | Deterministic, with the same UTF-16 caveat. |
 | Node order in an element | Breadth-first from the element, properties sorted by name (`SerializerV1.java:598`), values in graph order | Deterministic for a given graph. Back-reference properties, the only ones whose order depends on processing order, are kept out of the element or written sorted (`SerializerV1.java:186` and `:258`). |
-| Numbers | Float and Decimal as digit strings from the instance name (`BaseV1.java:175`); Integer as a minimum-width long, or a digit string for BigInteger (`BaseV1.java:219`) | Deterministic. No binary floating-point formatting is involved. |
+| Numbers | Float and Decimal as digit strings from the instance name (`BaseV1.java:177`); Integer as a minimum-width long, or a digit string for BigInteger (`BaseV1.java:246`) | Deterministic. No binary floating-point formatting is involved. |
 | Element file names | Element path, with each segment truncated past 126 UTF-16 units, extension included, and given a base-32 hash suffix (`FilePathProviderExtensionV1.java:39`) | Deterministic. The hash uses path provider V1's own copy of Eclipse Collections' `SpreadFunctions.longSpreadOne` (`FilePathProviderExtensionV1.java:127`), since [#1414], so it cannot change with Eclipse Collections; a specification must reproduce it exactly (see [section 5](#5-other-details-a-specification-has-to-pin-down)). |
 
 ### 1.2 Compressed bytes broke the invariant
@@ -608,13 +609,13 @@ it the three benefits above. Whether they are worth more than today's compressio
   - **The compiler makes them canonical, and the serializer does not.** Every Integer, Float, and Decimal instance
     of a compiled graph is created through `ModelRepository`, which packs an Integer into the smallest of
     `Integer`, `Long`, and `BigInteger` that fits (`ModelRepository.java:601` to `:678`) and canonicalizes a Float
-    (`SimplePrimitiveCoreInstances.java:56`). A Decimal's name is canonical too (below). V1 writes what it is
-    given: a Float's or Decimal's digits from its name (`BaseV1.java:175`), and an Integer in the encoding that its
-    Java type selects (`BaseV1.java:222`). It should go on doing only that. If it made a number canonical itself, a
+    (`SimplePrimitiveCoreInstances.java:57`). A Decimal's name is canonical too (below). V1 writes what it is
+    given: a Float's or Decimal's digits from its name (`BaseV1.java:177`), and an Integer in the encoding that its
+    Java type selects (`BaseV1.java:249`). It should go on doing only that. If it made a number canonical itself, a
     file could differ from the graph it was written from, and the compiler bug behind the difference would go
     unseen.
   - **`Value` needs no change.** It holds a Float or Decimal in a `BigDecimal` and compares Integers by Java type
-    (`Value.java:318`, `:338`, and `:358`). Different canonical numerals give different `BigDecimal`s (checked on
+    (`Value.java:319`, `:339`, and `:359`). Different canonical numerals give different `BigDecimal`s (checked on
     300,000 generated literals of each kind), and the deserializer reads each Integer into the type that the compiler
     packs it into (verified by a round trip). One kind of existing file could be an exception, and the scan found none:
     until [#1408], `ModelRepository` made an Integer literal of more than 20 characters a `BigInteger` even when its
@@ -627,27 +628,31 @@ it the three benefits above. Whether they are worth more than today's compressio
   value from that numeral (`ModelRepositoryPrimitiveValueResolver.java:73`). So a file reads back as the graph it
   was written from, with nothing lost, only if each Float and Decimal in the graph holds the value its name writes,
   as decision 14 requires. Floats do. Every Float that `ModelRepository` creates goes through
-  `FloatCoreInstance.canonicalizeBigDecimal` (`SimplePrimitiveCoreInstances.java:56`, `FloatCoreInstance.java:29`;
-  the branch named below moves its code to `NumberTools.canonicalizePureFloat`),
+  `NumberTools.canonicalizePureFloat` (`SimplePrimitiveCoreInstances.java:57`, `NumberTools.java:188`),
   and its name is the result's plain string, with at least one fractional digit and no other trailing zero: it
-  writes the value exactly, and equal numbers share one name (verified on JDK 8, 11, 17, 21, and 25). Decimals with
-  a negative scale did not. A Decimal keeps the `BigDecimal` it is given (`SimplePrimitiveCoreInstances.java:51`),
-  and its name was that value's plain string, which has no exponent, so it lost a negative scale: `1e3d` holds
-  `1E+3`, of scale -3, but was named `1000`, and its file read back as `1000`, of scale 0 (verified). The rule that
-  fixes this was chosen on 2026-12-22, outside this plan: option 3.2 of the
-  [Decimal names proposal](2026-11-28-decimal-names.md). It is implemented on branch
-  `serialization/decimal_exponents`, not yet merged:
+  writes the value exactly, and equal numbers share one name (verified on JDK 8, 11, 17, 21, and 25). Until
+  [#1424], Decimals with a negative scale did not. A Decimal keeps the `BigDecimal` it is given
+  (`SimplePrimitiveCoreInstances.java:52`), and its name was that value's plain string, which has no exponent, so
+  it lost a negative scale: `1e3d` holds `1E+3`, of scale -3, but was named `1000`, and its file read back as
+  `1000`, of scale 0 (verified). The rule that fixed this was chosen on 2026-12-22, outside this plan: option 3.2
+  of the [Decimal names proposal](2026-11-28-decimal-names.md). It was merged on 2026-12-23:
   - **A Decimal of negative scale is named with an exponent.** `1e3d` is named `1E3`, and `1.5e3d` is `15E2`: the
     unscaled integer, `E`, and the negated scale. Every other Decimal keeps its name. A scale is any signed 32-bit
     integer, and the name reads back as the same unscaled integer and scale.
-  - **Element version 1 writes the exponent** with one encoding that no writer produced before and every released
+  - **Element version 1 writes the exponent** with one encoding that no writer produced before and every earlier
     reader rejects: the code of a Decimal without a point, an empty digit string, and then the unscaled integer's
     digits and the exponent's. So no version is added. An element that holds a Decimal of negative scale gets a new
-    file, which an earlier reader fails to load, and no other file changes. The specification has yet to define the
-    encoding, and the canonical numeral of such a Decimal.
+    file, which an earlier reader fails to load, and no other file changes. The draft defines the encoding (its
+    section 6.2), and the canonical numeral of such a Decimal (its section 5.1).
   - **The scan before renaming found nothing to rename.** In the compiled graph, only a Decimal from a literal with
-    an exponent has a negative scale, and no `.pure` file in legend-pure or legend-engine has one. Files could not
+    an exponent has a negative scale, and no `.pure` file in legend-pure or legend-engine had one. Files could not
     show one, since version 1 wrote `1e3d` as it wrote `1000d`.
+  - **Other names can still be very long.** The name of a Float, or of a Decimal of positive scale, writes every
+    zero that places its point, so that of `1.0e100000` has 100,003 characters. Nothing is lost, and no name in the
+    sources checked has more than 15 such zeros, so nothing is planned. [Section 10 of the
+    proposal](2026-11-28-decimal-names.md#10-extremely-long-names-at-a-future-point) says how this could be dealt
+    with later. Element version 1 has room for it: readers reject the codes that exponents for those names would
+    use.
 - **File names.** Path segments are ASCII in path provider V1, and serialization reports any other as a build-time
   error (decided on 2026-11-20, the strings document's decision 10). The 126-unit limit applies to each path segment,
   extension included. A longer segment is cut so that the kept part, a 13-character hash suffix, and the extension
@@ -775,7 +780,7 @@ serializable forms. It comes in Phase 6.
 
 Exit: someone can write a decoder, an encoder, and the content digest from the document alone. Phase 6 tests that.
 
-**Status (2026-12-22):** drafted on 2026-11-20, on branch `serialization/pelt_format`, with the strings document's
+**Status (2026-12-23):** drafted on 2026-11-20, on branch `serialization/pelt_format`, with the strings document's
 decisions 1 (for serialization), 9, and 10, and decision 6. Its digest encoding, its rule that Float and Decimal
 numerals compare as written, and its text encoding were proposals until 2026-12-14, when decisions 10, 11, and 13
 adopted them. Two reviews, on 2026-11-21, corrected it, and a third, on 2026-11-22, corrected it and added test
@@ -792,8 +797,9 @@ check. On 2026-12-18, after [#1420] and [#1422], so were its departures 6 and 9:
 the order in which they were added, and property names that the syntax of reference IDs does not allow. The same day,
 decision 11 was revised, so its section 5.1 now allows only canonical numerals, and its item 8, on the Java classes
 for Float, Decimal, and Integer values, is not a departure. None is left. On 2026-12-22, after F2 was retired, it
-stopped defining uncompressed counterparts. It stands on its own and cites no plan, since the plans may never be
-merged.
+stopped defining uncompressed counterparts. On 2026-12-23, after [#1424], it gained Decimals with exponents: their
+canonical numerals, their encoding in element version 1, and test vectors. It stands on its own and cites no plan,
+since the plans may never be merged.
 
 - **Checked against the files.** A reader and writer written in Python from the draft alone decoded every element
   and module metadata file of the 5.112.1 platform and pure jars and of 142 legend-engine jars at 5.3.1-SNAPSHOT,
@@ -807,7 +813,9 @@ merged.
   included, and its string index test vectors except the three on which it failed (the draft's section 12, item 2).
   Since [#1416], it writes those three as the draft does, and its tests check them.
   The vectors that the third review added, of string ID widths, wider lengths, values, and a manifest, were checked
-  against Java in the same way, and against a second reader and writer written from the draft alone.
+  against Java in the same way, and against a second reader and writer written from the draft alone. So were those
+  for Decimals with exponents: Java reads an element file with such Decimals, which the Python writer produced, as
+  the same values, and computes the same content digest for it.
 - **Departures.** The draft's section 12 lists where the Java implementation departs from it, each a bug: for
   example, the string index writer failed on strings such as `x[']`. The fixes that change no file and add no error
   could come at once, one per bug, and the others waited for a scan of existing models. All are done. Item 8, on
@@ -865,6 +873,17 @@ canonical numerals (section 5), so this phase waits for nothing.
 
 Exit: two builds can be compared by serializable form in any environment, whatever format versions wrote them.
 
+**Status (2026-12-23):** written on 2026-12-18, on branch `serialization/pelt_structural_diff`, and in review as
+one PR ([#1423]), not yet merged. Nothing in production calls the tools yet.
+
+- **The rename** is done as described. Code already compiled against the old name keeps linking (section 8).
+- **`PeltFileReader`** reads any PELT file by its signature, and **`ContentDigest`** computes the content digest of
+  a serializable form. It hashes each number's canonical numeral, and rejects a Float that is not canonical, and a
+  string that is not well-formed. After [#1424] was merged, it was changed to hash a Decimal's exponent, as the
+  draft now says. Until then, `1e3d` and `1000d` had one digest. No digest was released before the change.
+- **`PeltFileComparer`** compares two directories or jars. It has no command line.
+- **`ConcreteElementComparer`** is the structural diff. It finds no difference exactly when two forms are equal.
+
 ### Phase 2: the generator, and canonical uncompressed payloads in Java (F0, F1)
 
 - **Split `SerializerV1` into a generator and an encoder** (F0).
@@ -885,8 +904,8 @@ Exit: two builds can be compared by serializable form in any environment, whatev
     from any caller, not only from the generator, it rejects a number that is not canonical, as the specification
     requires of a writer: an Integer in a larger Java type than it needs, or a Float or Decimal that differs from what
     its canonical numeral reads back as.
-  - The check below, of files against the graph, holds for a Decimal of negative scale only with the change that
-    makes Decimals meet decision 14. Before it, `1e3d` is `1E+3` in the graph and `1000` in its file.
+  - The check below, of files against the graph, holds for a Decimal of negative scale only since [#1424], which
+    made Decimals meet decision 14. Before it, `1e3d` was `1E+3` in the graph and `1000` in its file.
   - Measure serialization time before and after the split, on Phase 4's module sets. The write side then holds
     each element's serializable form in memory, as the read side already does.
 - **Add round-trip tests.** For every file in builds of a fixed set of modules (platform, one DSL module, and
@@ -913,10 +932,9 @@ Exit: two builds can be compared by serializable form in any environment, whatev
   ASCII since 2026-12-11, ahead of the rest of this phase ([#1415], [#1418]).
 - **Make Decimals meet decision 14,** by the rule chosen on 2026-12-22: names with exponents for negative scales,
   and the encoding in element version 1 that holds them (see
-  [section 5](#5-other-details-a-specification-has-to-pin-down)). Done on branch `serialization/decimal_exponents`,
-  not yet merged, ahead of the rest of this phase. It comes before Phase 3's corpus records Decimal names. What is
-  left is the encoding's specification, and Phase 1's content digest, which writes a Decimal's plain string and so
-  does not yet tell `1e3d` from `1000d`.
+  [section 5](#5-other-details-a-specification-has-to-pin-down)). Done and merged on 2026-12-23, ahead of the rest
+  of this phase ([#1424]), and so before Phase 3's corpus records Decimal names. The draft specifies the encoding,
+  and Phase 1's content digest follows it.
 - **Copy `longSpreadOne` into path provider V1,** crediting Eclipse Collections, with tests that pin today's file
   names (see [section 5](#5-other-details-a-specification-has-to-pin-down)). Path provider V1 names its files with
   a `FilePathFormatter`, a general-purpose tool that takes every setting from its caller, the hash function among
@@ -931,7 +949,8 @@ across the matrix, or every difference is one in content, recorded for the compi
 - **Content:** platform or a slice of it, one DSL module, relational, and synthetic edge cases:
   - non-ASCII and supplementary characters in strings and names,
   - names long enough to trigger file-name hashing,
-  - big integers, decimals, with and without exponents, and every date type,
+  - big integers, decimals, with and without exponents, and every date type, but no number whose name is extremely
+    long, since how to name those may change (section 5),
   - empty and large collections,
   - string indexes large enough to need 1-, 2-, 3-, and 4-byte IDs,
   - large node counts.
@@ -1054,7 +1073,9 @@ critical path for the invariant.
   - reference IDs: the generation rules;
   - graph-to-content rules: element membership, ordering, back-reference properties, stubs, and compile states;
   - module metadata derivation;
-  - source information.
+  - source information;
+  - which Floats and Decimals a compiler accepts, and how it names them, which is when to settle what to do about
+    extremely long names (section 5).
 
   Exit: the document says exactly what a compiler must produce.
 - **A second implementation.** Write a reader and a writer in one non-Java language; Rust is a good first choice.
@@ -1094,9 +1115,10 @@ critical path for the invariant.
   `InstanceData` keeps its name, since it appears unerased in generated constructors
   (`ClassPeltImplProcessor.java:438`).
 - **`Value`** does not change (section 5).
-- **Decimal names with exponents,** by which Decimals meet decision 14, add one encoding to element version 1, and
-  so to version 2, which compresses its payload. Only an element that holds a Decimal of negative scale uses it.
-  Earlier readers read every other file, and fail on such an element when they load its content (section 5).
+- **Decimal names with exponents** ([#1424]), by which Decimals meet decision 14, added one encoding to element
+  version 1, and so to version 2, which compresses its payload. Only an element that holds a Decimal of negative
+  scale uses it. Earlier readers read every other file, and fail on such an element when they load its content
+  (section 5).
 - **Comparisons by serializable form, and content digests,** change no file.
 - **Option 5's method for decompressed payloads,** added only if the plan settles there, has a default, so the
   interfaces stay compatible.
@@ -1183,7 +1205,8 @@ critical path for the invariant.
     The first served every rule in the proposal, so it did not wait for the choice among them: each rule says which
     numerals are canonical, and the draft's definition for Decimals follows the rule chosen. That is 3.2 (decision
     14), by which names gain exponents. The rule says which values are written with one, so each value still has
-    one canonical numeral, and the form gains the exponent as an addition (F0).
+    one canonical numeral. The form holds the exponent as part of it, so the digest and text encodings need no new
+    tag or key, and no existing digest changes, since no form held an exponent before.
 12. **The canonical encoder's setting:** decided on 2026-11-20: the level-7-like setting. The encoder is frozen
     with one setting, and changing it later takes a new extension version. The prototype measured two
     ([results](2026-11-18-pelt-compression-measurements.md#10-the-canonical-encoder)):
@@ -1204,8 +1227,9 @@ critical path for the invariant.
     Decimals meet it by the rule chosen on 2026-12-22, option 3.2 of the
     [Decimal names proposal](2026-11-28-decimal-names.md): the value stays as it is, and a negative scale is
     written in the name with an exponent. The compiler creates every Decimal with that rule, whether or not the
-    parser creates it. What the rule means for execution, such as what `toString` writes, is outside this plan, and
-    the proposal records it.
+    parser creates it. Merged on 2026-12-23 ([#1424]). What the rule means for execution, such as what `toString`
+    writes, is outside this plan, and the proposal records it. So is a shorter form for extremely long names, which
+    the proposal's section 10 leaves for later.
 
 ## Outside this plan
 
@@ -1242,3 +1266,5 @@ critical path for the invariant.
 [#1420]: https://github.com/finos/legend-pure/pull/1420
 [#1421]: https://github.com/finos/legend-pure/pull/1421
 [#1422]: https://github.com/finos/legend-pure/pull/1422
+[#1423]: https://github.com/finos/legend-pure/pull/1423
+[#1424]: https://github.com/finos/legend-pure/pull/1424

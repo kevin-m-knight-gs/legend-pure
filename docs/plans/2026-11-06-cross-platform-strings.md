@@ -60,7 +60,8 @@ were checked at legend-pure `b17d33644`, by reading the change and scanning the 
 2026-12-10, after [#1414] was merged, were checked at legend-pure `83946c6a1`, by reading the code, and those
 updated after [#1415] was merged, with the line references outside sections 1.3 and 1.4 that it moved, at
 `7566aec6b`. The reference to `SerializerV1` in section 1.6 is to `a7a6fe085`. Statements updated on 2026-12-18,
-after [#1422] was merged, were checked at `eccb6f4b6`, by reading the change.
+after [#1422] was merged, were checked at `eccb6f4b6`, by reading the change. The references to `CompiledSupport`
+outside sections 1.3 and 1.4 are to `a58237a8d`.
 
 ## Terms
 
@@ -301,7 +302,7 @@ character, so nothing reports it.
   device name once a path has a directory, so `NUL.pelt` and `CON.pelt` are ordinary file names there (verified).
   Earlier Windows versions reserve `CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9`, and `LPT1` to `LPT9`, with or
   without an extension.
-- **Numbers as text.** Pure renders Floats with `DecimalFormat` and English symbols (`CompiledSupport.java:137`),
+- **Numbers as text.** Pure renders Floats with `DecimalFormat` and English symbols (`CompiledSupport.java:138`),
   which does not depend on the locale, and gave the same output on JDK 17 and 25 for 200,008 doubles (verified).
   `Double.toString` changed in JDK 19: 2,695 of 1,000,008 doubles print differently on JDK 17 and 25, such as
   `2.0E23`, which JDK 17 prints as `1.9999999999999998E23` (verified). Anything that renders Floats with
@@ -719,7 +720,7 @@ For the recommended combination. Items marked *now* are the hazards of section 8
   document's text, or negotiate `utf-32`; that covers the twelve language server files that use columns, semantic
   token lengths and the debug adapter among them, and `PureTools.java`.
 - **String functions (L2):** `length`, `substring`, `indexOf`, and `lastIndexOf` in both engines
-  (`CompiledSupport.java:1661` to `:1702`, and the interpreted natives), through a shared helper for code point
+  (`CompiledSupport.java:1669` to `:1710`, and the interpreted natives), through a shared helper for code point
   offsets; PCT tests with supplementary characters; documentation that defines a character; and `split` and `trim`
   as decided.
 - **Serialization:** writers reject unpaired surrogates, as they have since [#1415], and path segments outside
