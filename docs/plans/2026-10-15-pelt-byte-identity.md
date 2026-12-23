@@ -14,7 +14,8 @@ On 2026-12-18, decision 11 was revised: the serializable form holds canonical nu
 On 2026-12-22, F2, an uncompressed counterpart for every compressed file, was retired, since the canonical encoder
 leaves nothing that needs one. The same day, the rule for Decimal names was chosen, so decision 14 is settled: a
 Decimal of negative scale is named with an exponent. That was merged on 2026-12-23 ([#1424]), and the draft now
-specifies it. Phase 1's tools are written, and not yet merged ([#1423]).
+specifies it. Phase 1's tools were merged the same day ([#1423]). Phase 2 began then too, with the split of
+`SerializerV1`, which is written and not yet merged.
 
 ## Goal
 
@@ -150,11 +151,11 @@ Indexes and IDs are plain data, and they compare by value rather than by identit
 compared as well as serialized: between compile states in one JVM, between JVMs, and between languages. Comparing,
 digesting, and projecting it are uses of the same form, not other forms. Most of it exists already:
 
-- **Element files.** Every element extension's deserializer returns a `DeserializedConcreteElement`, which Phase 1
-  renames `SerializableConcreteElement`: the element's path, its reference ID version, and its instances in order.
-  Each instance (`InstanceData`) has its name, classifier, source information, reference ID, compile states, and
-  property values, each a primitive value or an internal or external reference. `ElementBuilder` builds instances
-  from it (`ElementBuilder.java:40`).
+- **Element files.** Every element extension's deserializer returns a `SerializableConcreteElement`, which was named
+  `DeserializedConcreteElement` until Phase 1 ([#1423]): the element's path, its reference ID version, and its
+  instances in order. Each instance (`InstanceData`) has its name, classifier, source information, reference ID,
+  compile states, and property values, each a primitive value or an internal or external reference.
+  `ElementBuilder` builds instances from it (`ElementBuilder.java:40`).
 - **Module metadata** has a serializable form already: its extensions serialize `ModuleManifest` and the other
   metadata classes, which hold paths and reference IDs, not instances.
 
@@ -873,8 +874,8 @@ canonical numerals (section 5), so this phase waits for nothing.
 
 Exit: two builds can be compared by serializable form in any environment, whatever format versions wrote them.
 
-**Status (2026-12-23):** written on 2026-12-18, on branch `serialization/pelt_structural_diff`, and in review as
-one PR ([#1423]), not yet merged. Nothing in production calls the tools yet.
+**Status (2026-12-23):** done. It was written on 2026-12-18, and merged on 2026-12-23 as one PR ([#1423]). Nothing in
+production calls the tools yet.
 
 - **The rename** is done as described. Code already compiled against the old name keeps linking (section 8).
 - **`PeltFileReader`** reads any PELT file by its signature, and **`ContentDigest`** computes the content digest of
@@ -943,6 +944,25 @@ one PR ([#1423]), not yet merged. Nothing in production calls the tools yet.
 
 Exit: serializable forms, and files written with the default versions, are identical across repeated builds and
 across the matrix, or every difference is one in content, recorded for the compiler plan.
+
+**Status (2026-12-23):** begun. Beyond the items marked above as merged, the split of `SerializerV1` is written, on
+branch `serialization/pelt_generator`, and not yet merged.
+
+- **`SerializableConcreteElementGenerator`** is the generator. `SerializerV1` is now only an encoder, and checks a
+  whole form before it writes any of it.
+- **No file changes.** A build of legend-pure writes the same files, byte for byte, with the split as without it, and
+  so does a compile of `core_relational` from source, for the payloads of element V1. Every element file in Phase 4's
+  engine modules, 44,057 of them, decodes and encodes again to the payload it holds, though the round-trip tests
+  above are still to be added.
+- **Serialization takes about as long as before** for legend-pure's modules, and no longer for `core_relational`, in a
+  single run. Both were measured with element V1, and so without compression. The rest of Phase 4's engine modules
+  were not measured.
+- **Still to do for the split:** the generator does not yet give back references from other elements.
+- **Ties inside elements.** An element file sorts the reference usages among the element's own instances by owner,
+  property name, and offset, and leaves those that tie in the graph's order. [#1420] sorted ties by source
+  information only in back-reference files. Phase 4's engine modules have seven such ties, in two elements, all
+  already in the order of their source information, so sorting them that way would change none of those files. The
+  split leaves them as they are, since it changes no file.
 
 ### Phase 3: conformance corpus, first version
 
@@ -1107,11 +1127,11 @@ critical path for the invariant.
   break an implementation outside legend-pure, but there is none: only `ConcreteElementSerializerV1` and
   `ConcreteElementSerializerV2` implement the interface, and legend-engine neither references it nor registers an
   implementation. Callers of `ConcreteElementSerializer` are unaffected.
-- **The serializable form** reuses the classes that the deserializers return today, with
-  `DeserializedConcreteElement` renamed `SerializableConcreteElement`. legend-engine's sources do not use that
-  class. Generated code names it only in an erased `Supplier<? extends DeserializedConcreteElement>` constructor
+- **The serializable form** reuses the classes that the deserializers already returned, with
+  `DeserializedConcreteElement` renamed `SerializableConcreteElement` ([#1423]). legend-engine's sources do not use
+  that class. Generated code names it only in an erased `Supplier<? extends SerializableConcreteElement>` constructor
   parameter, which it passes straight to its superclass (`ClassPeltImplProcessor.java:416`,
-  `M3LazyCoreInstanceGenerator.java:483`), so generated code that is already compiled keeps linking.
+  `M3LazyCoreInstanceGenerator.java:483`), so code that was generated and compiled before the rename keeps linking.
   `InstanceData` keeps its name, since it appears unerased in generated constructors
   (`ClassPeltImplProcessor.java:438`).
 - **`Value`** does not change (section 5).
