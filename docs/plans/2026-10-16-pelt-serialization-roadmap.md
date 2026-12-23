@@ -1,6 +1,6 @@
 # PELT serialization plans: roadmap
 
-Status: 2026-10-16, last updated 2026-12-22.
+Status: 2026-10-16, last updated 2026-12-23.
 
 Three plans change PELT serialization. A fourth document sets out options for handling strings across platforms
 and languages: some of its decisions become rules in the byte-identity specification, and the rest reach beyond
@@ -115,6 +115,14 @@ the syntax of reference IDs does not allow. The draft's item 8, on the Java clas
 values, needs no fix: on 2026-12-18, byte identity's decision 11 was revised, so that the serializable form holds
 canonical numerals, which those classes already tell apart. So no departure is left.
 
+The rule for Decimal names that byte identity's decision 14 needs is done too, with that item of its Phase 2
+([#1424], merged on 2026-12-23). It was chosen on 2026-12-22, outside these plans: option 3.2 of the
+[Decimal names proposal](2026-11-28-decimal-names.md). Decision 14 requires each Float and Decimal in the compiled
+graph to hold the value its name writes, so that files read back with nothing lost, and a Decimal with a negative
+scale, such as `1e3d`, did not. Such a Decimal is now named with an exponent, `1E3`, which element version 1 writes
+with an added encoding that earlier readers reject. The draft specifies the encoding, as the shared rule 3 asks,
+and byte identity's Phase 3 adds its corpus entry. No model checked has such a Decimal.
+
 1. **Now, in parallel:**
    - byte identity's Phase 0, the specification of the serializable form and the encoding, with the strings
      document's decisions on the format, made on 2026-11-20: well-formed UTF-8 in files (its decision 1, for
@@ -128,25 +136,22 @@ canonical numerals, which those classes already tell apart. So no departure is l
    - the strings document's remaining hazard fixes (its section 8), one per bug, beginning with two checks that
      keep legend-pure's fixes from being undone: the build rule against default-charset calls (its item 1), and
      test runs under another charset and another locale (its item 8); and its scans of existing models;
-   - the rule for Decimal names that byte identity's decision 14 needs, which was chosen on 2026-12-22, outside
-     these plans: option 3.2 of the [Decimal names proposal](2026-11-28-decimal-names.md). That decision requires
-     each Float and Decimal in the compiled graph to hold the value its name writes, so that files read back with
-     nothing lost, and a Decimal with a negative scale, such as `1e3d`, did not. Such a Decimal is now named with
-     an exponent, `1E3`, which element version 1 writes with an added encoding that earlier readers reject. This
-     item of byte identity's Phase 2 is done on branch `serialization/decimal_exponents`, not yet merged. The
-     encoding's specification remains, which the shared rule 3 asks to come with it, and byte identity's Phase 3
-     adds its corpus entry. No model checked has such a Decimal.
-2. **Next:** byte identity's Phases 1 to 3, the first of which can start, since nothing it waits for is left;
-   the compiler fixes that its Phase 2 calls for, in a plan of their own; and the versions plan's Phase 2 once the
-   specification is merged.
+   - byte identity's Phase 1, the tools that compare PELT files and serializable forms, which is written and in
+     review ([#1423]).
+2. **Next:** byte identity's Phases 2 and 3; the compiler fixes that its Phase 2 calls for, in a plan of their own;
+   and the versions plan's Phase 2 once the specification is merged.
 3. **Then:** the consistency checks, with Phases 1 and 2 in one release, once byte identity's Phase 3, the
    compiler fixes that its Phase 2 calls for, and the versions plan's Phase 2 are done.
    Meanwhile, the rest of byte identity's Phase 5, which adopted the canonical encoder: its corpus files and its
    canonicality check, which wait for byte identity's Phase 3. Its encoder, which the specification now specifies,
    and the switch of the compressing extensions to it were merged on 2026-12-10 ([#1413]).
 4. **When wanted:** byte identity's Phase 6, rules for compilers and a second implementation, with the non-Java
-   work, once the strings document's decisions on coordinates (its decisions 3 to 5) are made; and the versions
-   plan's Phase 3, with the first new version of either extension.
+   work, once the strings document's decisions on coordinates (its decisions 3 to 5) are made; the versions plan's
+   Phase 3, with the first new version of either extension; and a remedy for extremely long Float and Decimal
+   names, such as that of `1.0e100000`, which has 100,003 characters. No model checked has one, and element version
+   1 has room for shorter names, so this can wait until a model needs it, or until byte identity's Phase 6 has to
+   say how other compilers name such numbers ([section 10 of the
+   proposal](2026-11-28-decimal-names.md#10-extremely-long-names-at-a-future-point)).
 5. **Separately:** the strings document's decisions on the Pure language and its string functions, which no PELT
    work waits for. Decision 11, `Locale.ROOT` wherever a locale is required, was made on 2026-11-20, and [#1404]
    carried it out in legend-pure; its fixes in the other repositories join the hazard fixes in item 1.
@@ -167,3 +172,5 @@ canonical numerals, which those classes already tell apart. So no departure is l
 [#1420]: https://github.com/finos/legend-pure/pull/1420
 [#1421]: https://github.com/finos/legend-pure/pull/1421
 [#1422]: https://github.com/finos/legend-pure/pull/1422
+[#1423]: https://github.com/finos/legend-pure/pull/1423
+[#1424]: https://github.com/finos/legend-pure/pull/1424
