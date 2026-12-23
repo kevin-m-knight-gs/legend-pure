@@ -541,11 +541,11 @@ This starts when a new version of either extension is wanted, and ships with tha
   `JavaCodeGeneration.java:457`, which `legend-pure-maven-generation-java` runs. Once loaded, the new version would
   then write every metadata file, and earlier readers would reject every module. So `ModuleMetadataSerializer`'s
   builder never takes the new version as its default while it holds an earlier one. It checks in
-  `build(Iterable, int)` (`ModuleMetadataSerializer.java:328`), which sees every extension the builder holds, since
+  `build(Iterable, int)` (`ModuleMetadataSerializer.java:329`), which sees every extension the builder holds, since
   `build()` is final (`ExtensibleSerializer.java:136`) and a caller may set the default before adding extensions.
   That method receives only the resolved version, and `AbstractBuilder` keeps whether one was set in a private
   field (`ExtensibleSerializer.java:100`), so the builder records that itself, in overrides of `setDefaultVersion`,
-  which `withDefaultVersion` calls (`ModuleMetadataSerializer.java:315` to `:317`), and `clearDefaultVersion`
+  which `withDefaultVersion` calls (`ModuleMetadataSerializer.java:316` to `:318`), and `clearDefaultVersion`
   (`ExtensibleSerializer.java:126` and `:131`). When it holds an earlier version, it refuses the new version set
   as the default, and when no default is set, it takes the newest loaded version other than the new one, version 3
   when all are loaded. A builder that holds only the new version, as its own tests build, takes it, so that those
@@ -556,7 +556,7 @@ This starts when a new version of either extension is wanted, and ships with tha
   `SerializerExtension` declares only `version()` (`SerializerExtension.java:19`), and no interface gains a method
   ([section 10](#10-compatibility)). A writer that wants version 2 sets it as the default, and gets the new
   version for a manifest with records; one that passes version 2 to `serializeManifest`
-  (`ModuleMetadataSerializer.java:52`) gets an error. The tests below run with the new version loaded, and with
+  (`ModuleMetadataSerializer.java:53`) gets an error. The tests below run with the new version loaded, and with
   default metadata versions 2 and 3.
 - Reference ID providers default to the newest loaded version too (`ReferenceIds.java:275`), as path providers do
   ([section 1](#1-where-we-are)). So a new version of either, once loaded, is what every writer above uses. Every

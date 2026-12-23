@@ -458,9 +458,8 @@ Two things that follow from it were done the same day:
 
 - **The specification,** on branch `serialization/pelt_format`, now has the encoding, the canonical numeral of a Decimal
   with an exponent, and test vectors.
-- **The content digest** of byte identity's Phase 1, on branch `serialization/pelt_structural_diff` ([#1423], not yet
-  merged), now hashes a Decimal's canonical numeral. It hashed the plain string, which gave `1e3d` and `1000d` one
-  digest.
+- **The content digest** of byte identity's Phase 1 ([#1423], merged on 2026-12-23) now hashes a Decimal's canonical
+  numeral. Until then, on its branch, it hashed the plain string, which gave `1e3d` and `1000d` one digest.
 
 **Still to do:**
 

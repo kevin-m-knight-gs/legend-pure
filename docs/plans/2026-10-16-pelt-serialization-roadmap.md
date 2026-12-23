@@ -123,6 +123,9 @@ scale, such as `1e3d`, did not. Such a Decimal is now named with an exponent, `1
 with an added encoding that earlier readers reject. The draft specifies the encoding, as the shared rule 3 asks,
 and byte identity's Phase 3 adds its corpus entry. No model checked has such a Decimal.
 
+Byte identity's Phase 1 is done as well ([#1423], merged on 2026-12-23): tools that read any PELT file, compute content
+digests, and compare the files of two builds and the serializable forms of two elements.
+
 1. **Now, in parallel:**
    - byte identity's Phase 0, the specification of the serializable form and the encoding, with the strings
      document's decisions on the format, made on 2026-11-20: well-formed UTF-8 in files (its decision 1, for
@@ -136,10 +139,10 @@ and byte identity's Phase 3 adds its corpus entry. No model checked has such a D
    - the strings document's remaining hazard fixes (its section 8), one per bug, beginning with two checks that
      keep legend-pure's fixes from being undone: the build rule against default-charset calls (its item 1), and
      test runs under another charset and another locale (its item 8); and its scans of existing models;
-   - byte identity's Phase 1, the tools that compare PELT files and serializable forms, which is written and in
-     review ([#1423]).
-2. **Next:** byte identity's Phases 2 and 3; the compiler fixes that its Phase 2 calls for, in a plan of their own;
-   and the versions plan's Phase 2 once the specification is merged.
+   - byte identity's Phase 2, begun on 2026-12-23 with the split of the element serializer into a generator and an
+     encoder, which is written, on branch `serialization/pelt_generator`, and not yet merged.
+2. **Next:** byte identity's Phase 3; the compiler fixes that its Phase 2 calls for, in a plan of their own; and the
+   versions plan's Phase 2 once the specification is merged.
 3. **Then:** the consistency checks, with Phases 1 and 2 in one release, once byte identity's Phase 3, the
    compiler fixes that its Phase 2 calls for, and the versions plan's Phase 2 are done.
    Meanwhile, the rest of byte identity's Phase 5, which adopted the canonical encoder: its corpus files and its
