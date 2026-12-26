@@ -15,7 +15,9 @@ so. On 2026-12-22, F2, an uncompressed counterpart for every compressed file, wa
 encoder leaves nothing that needs one. The same day, the rule for Decimal names was chosen, so decision 14 is
 settled: a Decimal of negative scale is named with an exponent. That was merged on 2026-12-23 ([#1424]), and the
 specification has it. Phase 1's tools were merged the same day ([#1423]). Phase 2 began then too, with the split of
-`SerializerV1`, which is written and not yet merged. On 2026-12-26, Phase 0's document was made ready to merge.
+`SerializerV1`, which was merged on 2026-12-26 ([#1426]). The same day, Phase 0's document was made ready to merge,
+and the rest of Phase 2 was written, except for the name checks that wait for decision 7. Its determinism check found
+three compiler bugs, which are fixed outside this plan, on two branches.
 
 ## Goal
 
@@ -68,7 +70,7 @@ Non-goals:
 
 - **Byte-identical jars or zip containers.** See [Outside this plan](#outside-this-plan).
 - **Fixing compiler nondeterminism.** If the compiled graph turns out to depend on processing order or the
-  environment anywhere other than in back-reference properties, that is a compiler bug for a separate plan. This
+  environment anywhere other than in back-reference properties, that is a compiler bug to fix separately. This
   plan only detects it (Phase 2).
 
 ## 1. Where we are
@@ -91,8 +93,8 @@ Nothing above the extensions knows about compression, and this plan keeps it tha
 | String index order | `StringWriterV3.java:308`: sort by `String.length()`, then `String.compareTo` | Deterministic, but both are defined on UTF-16 code units. Sorting by UTF-8 bytes or code points, the natural order in Rust and C, differs for supplementary characters. Lengths differ too: in UTF-8 bytes for all non-ASCII text, and in code points for supplementary characters. |
 | String decomposition | `StringWriterV3.processStrings` splits source paths, import groups, dotted names, package paths, and bracketed strings | A deterministic function of each string, with ASCII delimiters. |
 | Module metadata ordering | Sorted by path, name, or ID with `String.compareTo` (`ModuleManifest.java:479`, `ModuleExternalReferenceMetadata.java:177`, `ElementBackReferenceMetadata.java:290`, `ModuleFunctionNameMetadata.java:175`, `ModuleSourceMetadata.java:380`) | Deterministic, with the same UTF-16 caveat. |
-| Node order in an element | Breadth-first from the element, properties sorted by name (`SerializerV1.java:598`), values in graph order | Deterministic for a given graph. Back-reference properties, the only ones whose order depends on processing order, are kept out of the element or written sorted (`SerializerV1.java:186` and `:258`). |
-| Numbers | Float and Decimal as digit strings from the instance name (`BaseV1.java:177`); Integer as a minimum-width long, or a digit string for BigInteger (`BaseV1.java:246`) | Deterministic. No binary floating-point formatting is involved. |
+| Node order in an element | Breadth-first from the element, properties sorted by name (`getPropertyInfos` in `SerializableConcreteElementGenerator`), values in graph order | Deterministic for a given graph. Back-reference properties, the only ones whose order depends on processing order, are kept out of the element or sorted (`collectInternalReferenceUsages` and `generatePropertyValues` in the same class). |
+| Numbers | Float and Decimal as digit strings from the canonical numeral (`BaseV1.java:168`); Integer as a minimum-width long, or a digit string for BigInteger (`BaseV1.java:237`) | Deterministic. No binary floating-point formatting is involved. |
 | Element file names | Element path, with each segment truncated past 126 UTF-16 units, extension included, and given a base-32 hash suffix (`FilePathProviderExtensionV1.java:39`) | Deterministic. The hash uses path provider V1's own copy of Eclipse Collections' `SpreadFunctions.longSpreadOne` (`FilePathProviderExtensionV1.java:127`), since [#1414], so it cannot change with Eclipse Collections; a specification must reproduce it exactly (see [section 5](#5-other-details-a-specification-has-to-pin-down)). |
 
 ### 1.2 Compressed bytes broke the invariant
@@ -159,12 +161,12 @@ digesting, and projecting it are uses of the same form, not other forms. Most of
 - **Module metadata** has a serializable form already: its extensions serialize `ModuleManifest` and the other
   metadata classes, which hold paths and reference IDs, not instances.
 
-The write side is the gap. `SerializerV1` computes the same form from the graph, but only on its way to bytes: it
-keeps a list of instances and their internal IDs, and reads each value from the graph as it writes it
-(`SerializerV1.java:65` and `:250`). Phase 2 separates the two. A *generator*, which belongs to no version,
-computes an element's serializable form from the compiled graph and a reference ID provider, by F3's rules. Each
-element extension then encodes a serializable form and decodes one, as the module metadata extensions already do.
-Serializing is generating and encoding, and deserializing is decoding:
+The write side was the gap until [#1426]. `SerializerV1` computed the same form from the graph, but only on its way to
+bytes: it kept a list of instances and their internal IDs, and read each value from the graph as it wrote it. Phase 2
+separates the two. A *generator*, which belongs to no version, computes an element's serializable form from the
+compiled graph and a reference ID provider, by F3's rules. Each element extension then encodes a serializable form and
+decodes one, as the module metadata extensions already do. Serializing is generating and encoding, and deserializing
+is decoding:
 
 - **Every version encodes the same form, by construction.** Element membership, ordering, stub validation, and
   which instances get reference IDs are decided once, by the generator, rather than by each version.
@@ -209,9 +211,9 @@ Versions of the form itself would need parallel classes and converters between t
 versions already do.
 
 **Back references from other elements, alongside the form.** Back references among an element's own instances are
-part of its serializable form, since its file holds them (sorted by internal ID, `SerializerV1.java:258`). Back
-references from other elements are not: the back-reference files that the referring elements' modules write hold
-them, and they are never serialized with the element. Comparisons can pair a serializable form with them:
+part of its serializable form, since its file holds them (sorted by internal ID). Back references from other elements
+are not: the back-reference files that the referring elements' modules write hold them, and they are never serialized
+with the element. Comparisons can pair a serializable form with them:
 
 - Each instance with a reference ID gets its back references from other elements, as sorted `BackReference`
   records. `ElementBuilder` already receives these separately from each instance's data
@@ -334,11 +336,12 @@ Apart from back-reference properties, the compiled graph must be a function of t
 
 **Generation rules,** from graph to serializable form:
 
-- **Element membership.** `SerializerV1.isExternal` (`SerializerV1.java:619`) treats an instance as part of an
+- **Element membership.** `SerializableConcreteElementGenerator.isExternal` treats an instance as part of an
   element when the element's source information subsumes the instance's. An instance without source information
-  is part of the element unless it is a package (`SerializerV1.java:627`), and a reference usage is part of it
-  when its owner is (`SerializerV1.java:183`). The source information of a reference usage, if it has any, must be
-  in the element's source, since an element file holds one source ID. Any other has been an error since [#1421].
+  is part of the element unless it is a package, and a reference usage is part of it when its owner is
+  (`collectInternalReferenceUsages` in the same class). The source information of a reference usage, if it has any,
+  must be in the element's source, since an element file holds one source ID. Any other has been an error since
+  [#1421].
 - **Ordering.** Breadth-first node order, property order, and the sort order of internally held back-reference
   values.
 - **Back-reference properties.** Which properties are back-references
@@ -611,8 +614,8 @@ it the three benefits above. Whether they are worth more than today's compressio
     of a compiled graph is created through `ModelRepository`, which packs an Integer into the smallest of
     `Integer`, `Long`, and `BigInteger` that fits (`ModelRepository.java:601` to `:678`) and canonicalizes a Float
     (`SimplePrimitiveCoreInstances.java:57`). A Decimal's name is canonical too (below). V1 writes what it is
-    given: a Float's or Decimal's digits from its name (`BaseV1.java:177`), and an Integer in the encoding that its
-    Java type selects (`BaseV1.java:249`). It should go on doing only that. If it made a number canonical itself, a
+    given: a Float's or Decimal's digits from its numeral (`BaseV1.java:168`), and an Integer in the encoding that its
+    Java type selects (`BaseV1.java:237`). It rejects a number that is not canonical. If it made one canonical itself, a
     file could differ from the graph it was written from, and the compiler bug behind the difference would go
     unseen.
   - **`Value` needs no change.** It holds a Float or Decimal in a `BigDecimal` and compares Integers by Java type
@@ -932,7 +935,7 @@ production calls the tools yet.
   - *builds across Linux, Windows, and macOS with JDK 11, 17, 21, and 25,* which catch dependence on the
     environment, such as file listing order.
 
-  Any difference in content goes to a separate plan for fixing the compiler. A difference in encoding alone is a bug
+  Any difference in content is a compiler bug, to fix separately. A difference in encoding alone is a bug
   in a serializer or in the canonical encoder, and is fixed here.
 - **Reject unpaired surrogates, path segments outside ASCII, case-only path collisions, and Windows device names,**
   each after its scan of existing models, the last two if decision 7 takes the recommended error (see
@@ -951,26 +954,79 @@ production calls the tools yet.
   of the rest of this phase ([#1414]).
 
 Exit: serializable forms, and files written with the default versions, are identical across repeated builds and
-across the matrix, or every difference is one in content, recorded for the compiler plan.
+across the matrix, or every difference is one in content, recorded for a separate fix.
 
-**Status (2026-12-23):** begun. Beyond the items marked above as merged, the split of `SerializerV1` is written, on
-branch `serialization/pelt_generator`, and not yet merged.
+**Status (2026-12-26):** written, except for the name checks that wait for decision 7. Beyond the items marked above
+as merged, the split of `SerializerV1` was merged that day ([#1426]). The generator's back references and the
+round-trip tests are on branch `serialization/pelt_round_trips`.
 
 - **`SerializableConcreteElementGenerator`** is the generator. `SerializerV1` is now only an encoder, and checks a
   whole form before it writes any of it.
 - **No file changes.** A build of legend-pure writes the same files, byte for byte, with the split as without it, and
   so does a compile of `core_relational` from source, for the payloads of element V1. Every element file in Phase 4's
-  engine modules, 44,057 of them, decodes and encodes again to the payload it holds, though the round-trip tests
-  above are still to be added.
+  engine modules, 44,057 of them, decodes and encodes again to the payload it holds.
 - **Serialization takes about as long as before** for legend-pure's modules, and no longer for `core_relational`, in a
   single run. Both were measured with element V1, and so without compression. The rest of Phase 4's engine modules
   were not measured.
-- **Still to do for the split:** the generator does not yet give back references from other elements.
+- **Back references from other elements** come from the generator when asked for, apart from the form. A back
+  reference that cannot be written, because an instance at one end has no reference ID, is reported to the caller, and
+  neither fails the generator nor is dropped in silence.
+- **The round-trip tests** cover every file of platform, the mapping and store DSLs, and relational, compiled from
+  source, and of m3-core's test modules, two of which have no elements. Each file decodes and encodes again to the same
+  bytes. Each element file holds the form generated from the graph, and the element back reference files, from all
+  modules together, hold the back references generated from the graph.
+- **The compiler is not deterministic,** for three reasons, all in content. None is in the encoding. See
+  [Determinism findings](#determinism-findings).
 - **Ties inside elements.** An element file sorts the reference usages among the element's own instances by owner,
   property name, and offset, and leaves those that tie in the graph's order. [#1420] sorted ties by source
   information only in back-reference files. Phase 4's engine modules have seven such ties, in two elements, all
   already in the order of their source information, so sorting them that way would change none of those files. The
   split leaves them as they are, since it changes no file.
+
+#### Determinism findings
+
+Measured on 2026-12-26, with the split of `SerializerV1`, by building the same modules in fresh JVMs and comparing the
+files. Shuffled builds load the source files in a random order. That does change the order in which the compiler works.
+
+- **legend-pure's nine modules: no difference in 3,501 files.** The builds compared were a repeated one, JDK 11, 17, 21,
+  and 25 on Windows, JDK 11 and 25 on Linux, modules compiled together and one at a time, and five shuffled builds.
+- **18 of legend-engine's modules: 63 of 49,037 files differ.** The builds compared with the first were a repeat of it
+  on JDK 17, one on JDK 25, and two shuffled ones, all on Windows. They differ from it in 9, 41, 38, and 42 files.
+
+Every difference is one in content. Of the 63 files, 55 are element files, and the other 8 are external and back
+reference files, which follow from them. All 55 are test functions or test mappings. Three bugs explain them all, and
+the first makes the compiler infer a wrong type as well as an unstable one:
+
+1. **Equal relation types with unequal hashes** (41 element files). To find the best common type of several types, the
+   compiler first removes duplicates, with a set whose `GenericTypeHashingStrategy` (`Support.java`, in
+   `navigation.generictype`) compares relation types by their columns, but hashes them by identity. Two equal relation
+   types are then one type only when their identity hashes happen to share a bucket. Otherwise, they count as two
+   unrelated types, and the inferred common type is `Nil` in place of the relation type. This happens in lists of
+   column functions, such as `~[a: x | $x.p, b: x | $x.q]`, where the type inferred for the list says that the
+   functions take a `Nil`.
+2. **The order of `primaryKey`** (11 element files), in class mappings with `distinct`.
+   `RelationalInstanceSetImplementationProcessor` groups the columns by identity hash, and keeps the order of the
+   groups.
+3. **The order of `stores`** (3 element files), in class mappings over more than one database. The same class collects
+   the stores in a set, also hashed by identity. `RelationalAssociationImplementationProcessor` does the same for
+   association mappings, though no file showed it.
+
+These are the only causes in these modules. With an experimental fix of the three, builds on JDK 11, 17, 21, and 25, two
+of them shuffled, gave the same 49,037 files. The fix hashes a relation type by its columns' names, and keeps stores
+and primary keys in the order of the source. It changes the element files of the test elements above, and could change
+others that depend on the inferred type.
+
+The fixes go into legend-pure on two branches. The first bug has one of its own, `compiler/relation_type_hash`, since
+its fix changes inferred types and needs testing with legend-engine. The other two, which are alike, share
+`compiler/relational_mapping_order`.
+
+What the check has not covered:
+
+- **macOS,** and JDK 17 and 21 on Linux. The round-trip tests run on macOS and Windows in the workflow that checks
+  developer platforms, and on Linux in the main build, and they compile the relational modules twice and compare the
+  files. No test yet compares files made on different platforms. Phase 3's corpus does, since its expected files are
+  fixed.
+- **legend-engine's other modules.**
 
 ### Phase 3: conformance corpus, first version
 
@@ -1261,7 +1317,7 @@ critical path for the invariant.
 
 ## Outside this plan
 
-- **Fixing compiler nondeterminism.** Phase 2 detects any. Fixes belong in a separate plan.
+- **Fixing compiler nondeterminism.** Phase 2 detects any. Fixes are made separately.
 - **Double compression in jars.** Unless the packaging tool is configured otherwise, PELT entries are deflated a
   second time when packaged, for little gain. Storing them uncompressed (`STORED`) in jars would avoid that work at
   build and load time. Measure before changing. Phase 4 measured it with readers from before [#1401]: storing
@@ -1296,3 +1352,4 @@ critical path for the invariant.
 [#1422]: https://github.com/finos/legend-pure/pull/1422
 [#1423]: https://github.com/finos/legend-pure/pull/1423
 [#1424]: https://github.com/finos/legend-pure/pull/1424
+[#1426]: https://github.com/finos/legend-pure/pull/1426
