@@ -9,13 +9,13 @@ Decimal in the compiled graph holds the value its name writes. Canonical Decimal
 this plan, are the expected way to meet it (section 5). Phase 5 began on 2026-12-09, ahead of the roadmap's order,
 and its encoder and the switch of the compressing extensions to it were merged on 2026-12-10 ([#1413]). The
 encoder's specification is in Phase 0's document. On 2026-12-14, decisions 10, 11, and 13 were made, on the digest
-encoding, on Float and Decimal in the serializable form, and on the text encoding, each as Phase 0's draft has it.
-On 2026-12-18, decision 11 was revised: the serializable form holds canonical numerals, and the draft now says so.
-On 2026-12-22, F2, an uncompressed counterpart for every compressed file, was retired, since the canonical encoder
-leaves nothing that needs one. The same day, the rule for Decimal names was chosen, so decision 14 is settled: a
-Decimal of negative scale is named with an exponent. That was merged on 2026-12-23 ([#1424]), and the draft now
-specifies it. Phase 1's tools were merged the same day ([#1423]). Phase 2 began then too, with the split of
-`SerializerV1`, which is written and not yet merged.
+encoding, on Float and Decimal in the serializable form, and on the text encoding, each as Phase 0's draft had it.
+On 2026-12-18, decision 11 was revised: the serializable form holds canonical numerals, and the specification says
+so. On 2026-12-22, F2, an uncompressed counterpart for every compressed file, was retired, since the canonical
+encoder leaves nothing that needs one. The same day, the rule for Decimal names was chosen, so decision 14 is
+settled: a Decimal of negative scale is named with an exponent. That was merged on 2026-12-23 ([#1424]), and the
+specification has it. Phase 1's tools were merged the same day ([#1423]). Phase 2 began then too, with the split of
+`SerializerV1`, which is written and not yet merged. On 2026-12-26, Phase 0's document was made ready to merge.
 
 ## Goal
 
@@ -601,12 +601,12 @@ it the three benefits above. Whether they are worth more than today's compressio
   legend-sdlc, or legend-shared escapes an unpaired surrogate, apart from Java unit tests of string tools. The
   platform module serializes with the check in place.
 - **Values in the serializable form.** It keeps everything that an encoding keeps (F0):
-  - **Integers, Floats, and Decimals** are canonical numerals (decision 11). A file holds what the compiler makes of
-    a literal, not its source text: `5` and `00005` are one Integer, `7.5` and `007.50` one Float, and `7.50d` and
-    `007.50d` one Decimal. The draft's section 5.1 defines the canonical numeral of each kind on characters alone, so
-    the definition does not depend on the type that holds a number. Existing files hold no other numeral: a scan of
-    the element files in the Legend jars of a local Maven repository (82,888 distinct files) found none, and no
-    Integer in a wider encoding than its value needs.
+  - **Integers, Floats, and Decimals** are canonical numerals (decision 11). A file holds what the compiler makes
+    of a literal, not its source text: `5` and `00005` are one Integer, `7.5` and `007.50` one Float, and `7.50d`
+    and `007.50d` one Decimal. The specification's section 5.1 defines the canonical numeral of each kind on
+    characters alone, so the definition does not depend on the type that holds a number. Existing files hold no
+    other numeral: a scan of the element files in the Legend jars of a local Maven repository (82,888 distinct
+    files) found none, and no Integer in a wider encoding than its value needs.
   - **The compiler makes them canonical, and the serializer does not.** Every Integer, Float, and Decimal instance
     of a compiled graph is created through `ModelRepository`, which packs an Integer into the smallest of
     `Integer`, `Long`, and `BigInteger` that fits (`ModelRepository.java:601` to `:678`) and canonicalizes a Float
@@ -643,8 +643,8 @@ it the three benefits above. Whether they are worth more than today's compressio
   - **Element version 1 writes the exponent** with one encoding that no writer produced before and every earlier
     reader rejects: the code of a Decimal without a point, an empty digit string, and then the unscaled integer's
     digits and the exponent's. So no version is added. An element that holds a Decimal of negative scale gets a new
-    file, which an earlier reader fails to load, and no other file changes. The draft defines the encoding (its
-    section 6.2), and the canonical numeral of such a Decimal (its section 5.1).
+    file, which an earlier reader fails to load, and no other file changes. The specification defines the encoding
+    (its section 6.2), and the canonical numeral of such a Decimal (its section 5.1).
   - **The scan before renaming found nothing to rename.** In the compiled graph, only a Decimal from a literal with
     an exponent has a negative scale, and no `.pure` file in legend-pure or legend-engine had one. Files could not
     show one, since version 1 wrote `1e3d` as it wrote `1000d`.
@@ -687,8 +687,8 @@ it the three benefits above. Whether they are worth more than today's compressio
   [strings document](2026-11-06-cross-platform-strings.md#64-reference-id-text) recommended the same remedy as for
   the hash: legend-pure's own code, with no change in behavior, and tests that pin the escape of every code unit.
   [#1402] did that, so the specification (Phase 0, item 5) describes legend-pure's own code, and m4 no longer
-  depends on commons-lang3. The specification also lists the escapes that readers accept but writers never write
-  (its section 9.3).
+  depends on commons-lang3. [Phase 0](#phase-0-specification-of-the-serializable-form-and-the-encoding) lists the
+  escapes that readers accept but writers never write, among the bugs of the reference ID parser.
 - **Case-only differences.** Element paths that differ only in letter case, such as `a::B` and `a::b`, map to
   colliding file names on case-insensitive file systems, the default on Windows and macOS. When serializing to a
   directory, the later write silently replaces the earlier file. A build-time error on every platform is the
@@ -781,77 +781,85 @@ serializable forms. It comes in Phase 6.
 
 Exit: someone can write a decoder, an encoder, and the content digest from the document alone. Phase 6 tests that.
 
-**Status (2026-12-23):** drafted on 2026-11-20, on branch `serialization/pelt_format`, with the strings document's
-decisions 1 (for serialization), 9, and 10, and decision 6. Its digest encoding, its rule that Float and Decimal
-numerals compare as written, and its text encoding were proposals until 2026-12-14, when decisions 10, 11, and 13
-adopted them. Two reviews, on 2026-11-21, corrected it, and a third, on 2026-11-22, corrected it and added test
-vectors. On 2026-11-23, its note on Windows device names and the opening of its section 12, on when departures can be
-fixed, were revised, and on 2026-11-24, its note on the numerals that Java's compiler writes was cut to what does not
-depend on Decimal's rule. On 2026-12-09, Phase 5 added the canonical deflate encoder as its section 14, and its
-section 6.3 now requires the encoder's stream. On 2026-12-10, after [#1413], its departure 11, compression with the
-JDK's zlib, was marked fixed, and after [#1415], its departure 1, unpaired surrogates written as `?`. On 2026-12-11,
-after [#1416], its departure 2, strings such as `x[']` on which the string index writer failed, was marked fixed, and
-after [#1417], [#1418], and [#1419], so were its departures 10, 7, and 4: back reference source types left out of the
-string index, names outside ASCII written as file names, and dependencies that metadata version 1 dropped. On
-2026-12-15, after [#1421], so was its departure 5, the source IDs of instances, which element version 1 did not
-check. On 2026-12-18, after [#1420] and [#1422], so were its departures 6 and 9: reference usages that tie, which kept
-the order in which they were added, and property names that the syntax of reference IDs does not allow. The same day,
-decision 11 was revised, so its section 5.1 now allows only canonical numerals, and its item 8, on the Java classes
-for Float, Decimal, and Integer values, is not a departure. None is left. On 2026-12-22, after F2 was retired, it
-stopped defining uncompressed counterparts. On 2026-12-23, after [#1424], it gained Decimals with exponents: their
-canonical numerals, their encoding in element version 1, and test vectors. It stands on its own and cites no plan,
-since the plans may never be merged.
+**Status (2026-12-26):** ready to merge, as `docs/reference/pelt-format.md` on branch
+`serialization/pelt_specification`. It was drafted on 2026-11-20, on branch `serialization/pelt_format`, which the
+new branch replaces, and was then revised after each review, decision, and fix. It has the strings document's
+decisions 1 (for serialization), 9, and 10, and this plan's decisions 6, 10, 11, 13, and 14, and its section 14 is
+Phase 5's canonical deflate encoder. It describes the files that legend-pure writes from the first release after
+5.116.0, and its section 12 says how the files of earlier releases can differ. It stands on its own and cites no
+plan, since the plans may never be merged. It no longer lists the bugs found while it was a draft, so they are
+recorded here.
 
 - **Checked against the files.** A reader and writer written in Python from the draft alone decoded every element
   and module metadata file of the 5.112.1 platform and pure jars and of 142 legend-engine jars at 5.3.1-SNAPSHOT,
-  re-encoded each payload to the same bytes, and computed each file's path (verified). It cannot reproduce zlib's
-  bytes, so for a compressed file it compared the re-encoded payload with the inflated one, and checked that the
-  deflate stream ends where the file does. The compressed files, as released or built, passed, and so did their
-  uncompressed counterparts, except four in one engine module that a case-only collision lost (section 5). The
-  text encoding of module metadata was not exercised.
-- **Checked against Java.** Java reads the draft's worked example, which the Python writer produced, as the same
-  form. Java's writer produces the draft's file-name hashes and file names, those of element back reference files
-  included, and its string index test vectors except the three on which it failed (the draft's section 12, item 2).
-  Since [#1416], it writes those three as the draft does, and its tests check them.
-  The vectors that the third review added, of string ID widths, wider lengths, values, and a manifest, were checked
-  against Java in the same way, and against a second reader and writer written from the draft alone. So were those
-  for Decimals with exponents: Java reads an element file with such Decimals, which the Python writer produced, as
-  the same values, and computes the same content digest for it.
-- **Departures.** The draft's section 12 lists where the Java implementation departs from it, each a bug: for
-  example, the string index writer failed on strings such as `x[']`. The fixes that change no file and add no error
-  could come at once, one per bug, and the others waited for a scan of existing models. All are done. Item 8, on
-  the Java classes for Float, Decimal, and Integer values, needs no fix since decision 11 was revised (section 5).
-  [#1408] fixed item 3, the big integer encoding of Integer literals whose values fit in a `long` (section 5);
-  [#1415] fixed item 1 after its scan, so writers reject unpaired surrogates instead of writing `?`; [#1416] and
-  [#1417] fixed items 2 and 10, changing no file; and [#1418], [#1419], and [#1421] fixed items 7, 4, and 5 after
-  their scans, so writers reject names outside ASCII in element paths and module names, metadata V1 rejects a
-  manifest with dependencies instead of dropping them, and the element versions reject an instance whose source
-  information is in a source other than the element's. [#1420] fixed item 6 after its scan, so reference usages
-  that tie on owner, property name, and offset sort by their source information, and no duplicates remain. [#1422]
-  fixed item 9 after its scan, so the M3 parser rejects a quoted property name, or `::`, where a class or an
-  association declares a property.
+  re-encoded each payload to the same bytes, and computed each file's path (verified). The compressed files, as
+  released or built, passed, and so did their uncompressed counterparts, except four in one engine module that a
+  case-only collision lost (section 5). On 2026-12-26, before the specification was made ready to merge, the reader
+  and writer gained what they lacked: the text encoding of module metadata, a reader for the text encoding,
+  Decimals with exponents, and the canonical encoder, written from section 14 alone. For each file, they wrote its
+  form as text, read the text back as the same form, and encoded that to the same payload. That covered every file
+  in the 5.112.1 platform and pure jars and in m3-core 5.63.0, which has metadata V1, and one in ten in the engine
+  jars. For each of the 1,877 compressed files compared, the canonical encoder wrote the stream that Java's
+  prototype or legend-pure had written, and it passed every test vector (verified). None of this found an error in
+  the format's rules.
+- **Checked against Java.** Java reads the specification's example of an element, which the Python writer produced,
+  as the same form. Java's writer produces the specification's file-name hashes and file names, those of element
+  back reference files included, and its string index test vectors, three of which it failed on until [#1416]. Its
+  tests check those three. The vectors that the third review added, of string ID widths, wider lengths, values, and
+  a manifest, were checked against Java in the same way, and against a second reader and writer written from the
+  draft alone. So were those for Decimals with exponents: Java reads an element file with such Decimals, which the
+  Python writer produced, as the same values, and computes the same content digest for it. Java also writes and
+  reads the example of element back references, added on 2026-12-26, as the specification has it.
+- **Departures.** While it was a draft, the specification listed ten ways in which the Java implementation departed
+  from it, each a bug. The fixes that change no file and add no error could come at once, one per bug, and those
+  that add errors waited for a scan of existing models, as did the one for reference usages that tie. All are done:
+  - **Unpaired surrogates** were written as `?`. Since [#1415], after its scan, writers reject them.
+  - **Strings such as `x[']`** made the string index writer fail. [#1416] fixed it, and changed no file.
+  - **Integer literals of more than 20 characters** got the big integer encoding even when their values fit in a
+    `long`. [#1408] fixed it (section 5).
+  - **Dependencies** were dropped by metadata V1. Since [#1419], after its scan, it rejects a manifest that has
+    them.
+  - **Source IDs of instances** were not checked by the element versions, which hold only the element's. Since
+    [#1421], after its scan, they reject an instance whose source information is in another source.
+  - **Reference usages that tie** on owner, property name, and offset kept the order in which they were added.
+    Since [#1420], after its scan, they sort by their source information, and no duplicates remain.
+  - **Names outside ASCII** in element paths and module names were written as file names. Since [#1418], after its
+    scan, writers reject them.
+  - **Property names that the syntax of reference IDs does not allow** could be declared. Since [#1422], after its
+    scan, the M3 parser rejects a quoted property name, or `::`, where a class or an association declares a
+    property.
+  - **Source types of back reference properties** were left out of the string index. [#1417] added them, and
+    changed no file.
+  - **Compression** was the JDK's zlib. [#1413] replaced it with the canonical encoder (Phase 5), which changed
+    every compressed file, but no form.
+
+  The draft also had an item on the Java classes for Float, Decimal, and Integer values, which needs no fix since
+  decision 11 was revised (section 5). The specification's section 12 keeps what a reader of earlier files needs
+  from this list.
 - **The reference ID parser.** `GraphPath.parse`, which reads reference IDs (`ReferenceIdResolverV1.java:55`),
-  accepts more than the syntax (the draft's section 9.3). Some of that is by design and can stay: whitespace and
-  `.p[name='k']`, which its tests pin (`TestGraphPath.java:818` to `:868`), `::` for the root package
-  (`GraphPath.java:1074`), quoted property names, and names outside ASCII. The rest are bugs, side effects of how
-  it finds a key and reads an index or an escape, through which a malformed ID reads as another instead of failing
-  (verified):
+  accepts more than the syntax, as the specification allows (its section 9.3). Some of that is by design and can
+  stay: whitespace and `.p[name='k']`, which its tests pin (`TestGraphPath.java:818` to `:868`), `::` for the root
+  package (`GraphPath.java:1074`), quoted property names, and names outside ASCII. The rest are bugs, side effects
+  of how it finds a key and reads an index or an escape, through which a malformed ID reads as another instead of
+  failing (verified):
   - **Text in brackets that it ignores.** With a quoted key, it reads only the key and any key property before an
     `=`, and drops any other text between the brackets (`GraphPath.java:1170` to `:1194`). So `.p[x'k']`,
     `.p['k'x]`, and even `.p[3]['k']` read as `.p['k']`, and `.p[q= x 'k']` reads as `.p[q='k']`.
   - **Indexes with a sign, leading zeros, or digits outside ASCII,** which `Integer.parseInt` reads
     (`GraphPath.java:1177`). `.p[+3]` and `.p[03]` read as `.p[3]`, `.p[-0]` as `.p[0]`, and an index in
     Arabic-Indic digits as the same index in ASCII digits.
-  - **Escapes in keys that writers never write,** which `StringEscape.unescape` reads (`GraphPath.java:1191`), as
-    listed in item 9 of the
-    [strings document's section 8](2026-11-06-cross-platform-strings.md#8-hazards-to-fix-whatever-is-chosen).
+  - **Escapes in keys that writers never write,** which `StringEscape.unescape` reads (`GraphPath.java:1191`):
+    those listed in item 9 of the [strings document's section
+    8](2026-11-06-cross-platform-strings.md#8-hazards-to-fix-whatever-is-chosen), and backslash-u escapes with
+    lowercase hexadecimal digits, which are valid in literals.
 
   Fix them one per bug, so that the parser rejects such IDs. The fixes change no file, and the check below shows
   that none rejects an ID that a writer wrote, so they can come at once. Item 9's fixes to `unescape` reject the
   malformed backslash-u escapes in keys as well. Octal escapes and dropped backslashes wait there for the strings
   document's decision 14, on literals, but keys need not wait, since no writer writes either. legend-engine,
   legend-sdlc, and legend-shared never call `GraphPath.parse`, and every reference ID in the platform, pure, and
-  engine files follows the draft's sections 9.1 and 9.2 (verified), so no fix rejects an ID that a writer wrote.
+  engine files follows the specification's sections 9.1 and 9.2 (verified), so no fix rejects an ID that a writer
+  wrote. Nor does any change the specification, which does not list these bugs.
 
 ### Phase 1: serializable-form tooling (F0)
 
@@ -881,7 +889,7 @@ production calls the tools yet.
 - **`PeltFileReader`** reads any PELT file by its signature, and **`ContentDigest`** computes the content digest of
   a serializable form. It hashes each number's canonical numeral, and rejects a Float that is not canonical, and a
   string that is not well-formed. After [#1424] was merged, it was changed to hash a Decimal's exponent, as the
-  draft now says. Until then, `1e3d` and `1000d` had one digest. No digest was released before the change.
+  specification says. Until then, `1e3d` and `1000d` had one digest. No digest was released before the change.
 - **`PeltFileComparer`** compares two directories or jars. It has no command line.
 - **`ConcreteElementComparer`** is the structural diff. It finds no difference exactly when two forms are equal.
 
@@ -934,7 +942,7 @@ production calls the tools yet.
 - **Make Decimals meet decision 14,** by the rule chosen on 2026-12-22: names with exponents for negative scales,
   and the encoding in element version 1 that holds them (see
   [section 5](#5-other-details-a-specification-has-to-pin-down)). Done and merged on 2026-12-23, ahead of the rest
-  of this phase ([#1424]), and so before Phase 3's corpus records Decimal names. The draft specifies the encoding,
+  of this phase ([#1424]), and so before Phase 3's corpus records Decimal names. The specification has the encoding,
   and Phase 1's content digest follows it.
 - **Copy `longSpreadOne` into path provider V1,** crediting Eclipse Collections, with tests that pin today's file
   names (see [section 5](#5-other-details-a-specification-has-to-pin-down)). Path provider V1 names its files with
@@ -1073,8 +1081,7 @@ that writes with the encoder, and from that release on, the encoder is frozen. T
   on 3,000 fuzzed inputs and on every uncompressed file of the measurements' corpora: 3,450 from legend-pure and
   95,213 from legend-engine. Its tests carry the specification's test vectors and the prototype's fuzzing.
 - **The specification moved** into Phase 0's document as its section 14, with its test vectors in section 13.
-  Section 6.3 now requires the canonical stream, and section 12 lists the JDK's zlib as departure 11, which the
-  switch fixed.
+  Section 6.3 requires the canonical stream, and section 12 says that the files of earlier releases hold zlib's.
 - **The inflater check** passed: 7-Zip 24.09, whose inflater is its own and not zlib's, extracted the
   specification's vectors, 2,000 generated inputs, and the 3,450 legend-pure files above, each wrapped in a zip
   entry with its CRC-32, and every one matched its input. A change to the encoder before its first release needs
@@ -1201,16 +1208,17 @@ critical path for the invariant.
    path provider version, and nothing records which version wrote a module. The
    [path provider and reference ID versions plan](2026-10-16-pelt-path-provider-and-reference-id-versions.md)
    fixes this for later readers. Earlier readers would then reject each renamed module when they load its
-   manifest.
+   manifest. Until this is decided, the specification says that writers need not reject either kind of name, as
+   legend-pure does not (its section 8.2), so the error would come with a change to it.
 8. **Where the corpus lives,** and its size budget.
 9. **Which non-Java language comes first.**
 10. **The digest encoding:** decided on 2026-12-14: a small encoding defined on the serializable form, as the
-    Phase 0 draft has it. The alternative was an existing payload, such as element V1's with its string index
+    specification has it. The alternative was an existing payload, such as element V1's with its string index
     version pinned, which takes two passes and cannot grow (F0).
 11. **Float and Decimal in the serializable form:** decided on 2026-12-14, and revised on 2026-12-18: the canonical
     numeral. What is serialized is what the compiler makes of a literal, not the literal's text, so a numeral matters
     only in its canonical form. The same holds for Integers. The options:
-    - **The canonical numeral (chosen).** Its definition is on characters alone (the Phase 0 draft's section 5.1), so
+    - **The canonical numeral (chosen).** Its definition is on characters alone (the specification's section 5.1), so
       it does not depend on the type that holds a number. It loses nothing that the compiler writes. An unscaled
       integer and a scale determine it, so the `BigDecimal` in today's `Value` is enough, and so is any such type in
       another language.
@@ -1223,10 +1231,10 @@ critical path for the invariant.
       `1E3` and `1000`.
 
     The first served every rule in the proposal, so it did not wait for the choice among them: each rule says which
-    numerals are canonical, and the draft's definition for Decimals follows the rule chosen. That is 3.2 (decision
-    14), by which names gain exponents. The rule says which values are written with one, so each value still has
-    one canonical numeral. The form holds the exponent as part of it, so the digest and text encodings need no new
-    tag or key, and no existing digest changes, since no form held an exponent before.
+    numerals are canonical, and the specification's definition for Decimals follows the rule chosen. That is 3.2
+    (decision 14), by which names gain exponents. The rule says which values are written with one, so each value
+    still has one canonical numeral. The form holds the exponent as part of it, so the digest and text encodings
+    need no new tag or key, and no existing digest changes, since no form held an exponent before.
 12. **The canonical encoder's setting:** decided on 2026-11-20: the level-7-like setting. The encoder is frozen
     with one setting, and changing it later takes a new extension version. The prototype measured two
     ([results](2026-11-18-pelt-compression-measurements.md#10-the-canonical-encoder)):
@@ -1238,7 +1246,7 @@ critical path for the invariant.
 
     Settings between the two were not measured.
 13. **The text encoding,** in which the corpus holds forms (Phase 3): decided on 2026-12-14: JSON in one fixed,
-    indented layout, which people can read and diff, as the Phase 0 draft has it. The alternative was JSON
+    indented layout, which people can read and diff, as the specification has it. The alternative was JSON
     canonicalized by RFC 8785, an existing scheme, which puts each form on one line with its keys sorted. Either
     way, equal forms have equal text.
 14. **Float and Decimal names:** decided on 2026-11-22, revised on 2026-11-23, reframed on 2026-11-24 as a

@@ -7,18 +7,18 @@ Turkish default locale, `/` parses with the wrong precedence rather than failing
 [#1402] on 2026-11-19 and [#1403] on 2026-11-20. Decision 11 was made on 2026-11-20: `Locale.ROOT` wherever a
 locale is required. [#1404] carried it out in legend-pure the same day. The default-charset fixes for legend-pure
 (section 8, item 1) went into review on 2026-11-20 as [#1405], which was merged on 2026-12-02. Decisions 9 and 10
-were also made on 2026-11-20, and decision 1 for serialization: PELT files hold well-formed UTF-8, existing versions
-keep the UTF-16 orders (O1), and path provider V1 allows only ASCII path segments. The byte-identity plan's Phase 0
-draft, `docs/reference/pelt-format.md`, states them. On 2026-11-23, section 6.5 gained Windows device names outside
-ASCII. On 2026-12-01, sections 3 and 6.4 noted that `StringEscape` also writes the strings in `toRepresentation`'s
-text since [#1410]. On 2026-12-10, sections 1.6, 6.4, and 6.5 noted that path provider V1 has named its files with
-a `FilePathFormatter` and a copy of the hash of its own since [#1414], and sections 1.6, 3, 6.2, 9, and 11 noted
-that PELT writers have rejected unpaired surrogates since [#1415]. On 2026-12-11, sections 6.5, 9, and 11, and
-decision 10, noted that they have rejected path segments outside ASCII since [#1418]. On 2026-12-18, sections 1.2,
-1.6, and 9 noted that classes and associations have not been able to declare quoted property names since [#1422].
-Related: [byte-identical PELT files](2026-10-15-pelt-byte-identity.md),
-[PELT consistency checks](2026-10-15-pelt-consistency-checks.md),
-[path provider and reference ID versions](2026-10-16-pelt-path-provider-and-reference-id-versions.md), and the
+were also made on 2026-11-20, and decision 1 for serialization: PELT files hold well-formed UTF-8, existing
+versions keep the UTF-16 orders (O1), and path provider V1 allows only ASCII path segments. The PELT specification,
+`docs/reference/pelt-format.md`, from the byte-identity plan's Phase 0, states them. On 2026-11-23, section 6.5
+gained Windows device names outside ASCII. On 2026-12-01, sections 3 and 6.4 noted that `StringEscape` also writes
+the strings in `toRepresentation`'s text since [#1410]. On 2026-12-10, sections 1.6, 6.4, and 6.5 noted that path
+provider V1 has named its files with a `FilePathFormatter` and a copy of the hash of its own since [#1414], and
+sections 1.6, 3, 6.2, 9, and 11 noted that PELT writers have rejected unpaired surrogates since [#1415]. On
+2026-12-11, sections 6.5, 9, and 11, and decision 10, noted that they have rejected path segments outside ASCII
+since [#1418]. On 2026-12-18, sections 1.2, 1.6, and 9 noted that classes and associations have not been able to
+declare quoted property names since [#1422]. Related: [byte-identical PELT
+files](2026-10-15-pelt-byte-identity.md), [PELT consistency checks](2026-10-15-pelt-consistency-checks.md), [path
+provider and reference ID versions](2026-10-16-pelt-path-provider-and-reference-id-versions.md), and the
 [roadmap](2026-10-16-pelt-serialization-roadmap.md) for how they fit together.
 
 ## Purpose
@@ -234,7 +234,7 @@ character, so nothing reports it.
 | Length prefixes | UTF-8 byte counts, in the string index and in m4's `writeString`. |
 | String index order | UTF-16 length, then UTF-16 code unit order (`StringWriterV3.java:308`). |
 | Other orders | Module metadata (`String.compareTo`, at the five sites that the byte-identity plan lists in its section 1.1), node properties by name (`SerializerV1.java:598`), and candidate paths in reference ID generation, by UTF-16 length and then code unit order (`ReferenceIdGenerator.java:412`). The last is a generation rule: it decides content, not only its encoding. |
-| Reference ID text | Keys are escaped by `StringEscape.escape` (`GraphPath.java:871`). It puts a backslash before `'` and `\`, writes `\b`, `\t`, `\n`, `\f`, and `\r` for those five control characters, and writes every other code unit outside U+0020 to U+007F as a backslash-u escape with four uppercase hex digits (`StringEscape.java:150` to `:156`). Keys are ASCII, with UTF-16 escapes, so IDs are ASCII whenever their property names are, as every name that Pure source can declare has been since [#1422]. Until then, a property declared with a quoted name could have put other text in an ID (`pelt-format.md`, section 12, item 9). legend-pure's own code has done the work since [#1402]; a third-party library did before (6.4). |
+| Reference ID text | Keys are escaped by `StringEscape.escape` (`GraphPath.java:871`). It puts a backslash before `'` and `\`, writes `\b`, `\t`, `\n`, `\f`, and `\r` for those five control characters, and writes every other code unit outside U+0020 to U+007F as a backslash-u escape with four uppercase hex digits (`StringEscape.java:150` to `:156`). Keys are ASCII, with UTF-16 escapes, so IDs are ASCII whenever their property names are, as every name that Pure source can declare has been since [#1422]. Until then, a property declared with a quoted name could have put other text in an ID (`pelt-format.md`, section 12). legend-pure's own code has done the work since [#1402]; a third-party library did before (6.4). |
 | Source information | Six integers per node, in the unit of whichever parser produced them. No unit is recorded. |
 | File names | Each path segment, extension included, is limited to 126 UTF-16 code units, to fit 255 bytes of UTF-16 (`FilePathProviderExtensionV1.java:39`, since [#1414]). The overflow hash runs over code points (`FilePathProviderExtensionV1.java:116`). Linux file systems such as ext4 limit a name to 255 bytes, which 126 characters from U+0800 to U+FFFF exceed in UTF-8 (378 bytes). This cannot happen today, since legend-pure's grammar allows only ASCII element names. Section 6.5 has options for names outside ASCII. |
 
@@ -811,7 +811,7 @@ In one table:
    for supplementary characters, with exclusions where needed, so that the differences are visible before L2 changes
    them.
 2. **With the byte-identity plan's Phases 0 and 3:** the string rules of this document's 6.1 to 6.5 in
-   `pelt-format.md` (its sections 2, 8, and 9), and the corpus cases. Phase 0's draft of 2026-11-20 states the
+   `pelt-format.md` (its sections 2, 8, and 9), and the corpus cases. The specification states the
    rules; the corpus cases remain.
 3. **After the rest of decision 1 (literals, function results, and outside data), and decisions 3, 4, and 5:** V2
    enforcement, C2 in legend-pure's parsers and language server, legend-engine's end columns, and the front ends'

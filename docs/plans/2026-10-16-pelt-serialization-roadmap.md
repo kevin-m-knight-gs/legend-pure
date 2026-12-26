@@ -1,6 +1,6 @@
 # PELT serialization plans: roadmap
 
-Status: 2026-10-16, last updated 2026-12-23.
+Status: 2026-10-16, last updated 2026-12-26.
 
 Three plans change PELT serialization. A fourth document sets out options for handling strings across platforms
 and languages: some of its decisions become rules in the byte-identity specification, and the rest reach beyond
@@ -89,39 +89,45 @@ measurements recommended ([#1401]), which changes no file. So are three of the s
 legend-pure: the default-locale fixes ([#1403], and [#1404] for its decision 11), the default-charset fixes
 ([#1405]), and the first step for `StringEscape` ([#1402]), after which legend-pure's own code writes the reference
 ID escapes that byte identity's Phase 0 specifies. So is byte identity's decision gate, at the end of its Phase 4:
-Option 4 fell short on size in directories, a prototype of the canonical encoder wrote files smaller than zlib's
-at level 7, at the same speed ([PELT compression measurements](2026-11-18-pelt-compression-measurements.md)), and on
-2026-11-20 the gate chose Option 1, the canonical encoder, with its level-7-like setting. None of the largest models
-was measured, and the gate was decided without them. The fix for one of the departures that byte identity's Phase 0
-draft lists is done too ([#1408]): an Integer literal of more than 20 characters whose value fits in a `long` no
-longer gets the big integer encoding, which changes only files that hold such a literal. None of the files checked
-in that phase holds one. So is the fix for another, and with it most of byte identity's Phase 5, begun ahead of this
-order since it waited for nothing ([#1413]): the compressing extensions compress with the canonical encoder in place
-of the JDK's zlib, so the bytes of compressed files no longer depend on the environment that wrote them. The first
-release after 5.116.0 is the first that writes with the encoder, and freezes it. So is one of byte identity's
-Phase 2 items, also ahead of this order ([#1414]): path provider V1 names its files with a copy of the file-name
-hash of its own, so file names no longer depend on the version of Eclipse Collections. No file name changed. So is
-the fix for departure 1, which adds an error, after its scan found no model that it breaks ([#1415]): PELT writers
-reject unpaired surrogates, which they used to write as `?`. So are the fixes for departures 2 and 10, which changed
-no file ([#1416], [#1417]): the string index writer no longer fails on strings such as `x[']`, and element V1 gives
-the string index the source types of back reference properties. So are the fixes for departures 7, 4, and 5, which
-add errors, after their scans found no model that they break ([#1418], [#1419], [#1421]): PELT writers reject names
-outside ASCII in element paths and module names, metadata V1 rejects a manifest with dependencies, which it used to
-drop, and the element versions reject an instance whose source information is in a source other than the element's,
-the only one whose ID an element file holds. So are the fixes for departures 6 and 9, also after their scans ([#1420],
-[#1422]): reference usages that tie on owner, property name, and offset sort by their source information, which
-changes none of the files scanned, and the M3 parser rejects quoted property names in classes and associations, which
-the syntax of reference IDs does not allow. The draft's item 8, on the Java classes for Float, Decimal, and Integer
-values, needs no fix: on 2026-12-18, byte identity's decision 11 was revised, so that the serializable form holds
-canonical numerals, which those classes already tell apart. So no departure is left.
+Option 4 fell short on size in directories, a prototype of the canonical encoder wrote files smaller than zlib's at
+level 7, at the same speed ([PELT compression measurements](2026-11-18-pelt-compression-measurements.md)), and on
+2026-11-20 the gate chose Option 1, the canonical encoder, with its level-7-like setting. None of the largest
+models was measured, and the gate was decided without them.
+
+Also done are the fixes for all ten departures of the Java implementation that the draft of byte identity's
+specification listed, which that plan's Phase 0 records. Those that add errors came after scans that found no model
+that they break:
+
+- An Integer literal of more than 20 characters whose value fits in a `long` no longer gets the big integer
+  encoding ([#1408]), which changes only files that hold such a literal. None of the files checked for byte
+  identity's Phase 0 holds one.
+- The compressing extensions compress with the canonical encoder in place of the JDK's zlib ([#1413]), so the bytes
+  of compressed files no longer depend on the environment that wrote them. That is most of byte identity's Phase 5,
+  begun ahead of this order since it waited for nothing. The first release after 5.116.0 is the first that writes
+  with the encoder, and freezes it.
+- PELT writers reject unpaired surrogates, which they used to write as `?` ([#1415]).
+- The string index writer no longer fails on strings such as `x[']` ([#1416]), and element V1 gives the string
+  index the source types of back reference properties ([#1417]). Neither changed a file.
+- PELT writers reject names outside ASCII in element paths and module names ([#1418]), metadata V1 rejects a
+  manifest with dependencies, which it used to drop ([#1419]), and the element versions reject an instance whose
+  source information is in a source other than the element's, the only one whose ID an element file holds
+  ([#1421]).
+- Reference usages that tie on owner, property name, and offset sort by their source information ([#1420]), which
+  changes none of the files scanned, and the M3 parser rejects quoted property names in classes and associations
+  ([#1422]), which the syntax of reference IDs does not allow.
+
+One of byte identity's Phase 2 items is done too, also ahead of this order ([#1414]): path provider V1 names its
+files with a copy of the file-name hash of its own, so file names no longer depend on the version of Eclipse
+Collections. No file name changed.
 
 The rule for Decimal names that byte identity's decision 14 needs is done too, with that item of its Phase 2
 ([#1424], merged on 2026-12-23). It was chosen on 2026-12-22, outside these plans: option 3.2 of the
 [Decimal names proposal](2026-11-28-decimal-names.md). Decision 14 requires each Float and Decimal in the compiled
 graph to hold the value its name writes, so that files read back with nothing lost, and a Decimal with a negative
 scale, such as `1e3d`, did not. Such a Decimal is now named with an exponent, `1E3`, which element version 1 writes
-with an added encoding that earlier readers reject. The draft specifies the encoding, as the shared rule 3 asks,
-and byte identity's Phase 3 adds its corpus entry. No model checked has such a Decimal.
+with an added encoding that earlier readers reject. The specification has the encoding, as the shared rule 3 asks,
+and byte identity's Phase 3 adds its corpus entry. No model checked had such a Decimal before the tests that came
+with that change.
 
 Byte identity's Phase 1 is done as well ([#1423], merged on 2026-12-23): tools that read any PELT file, compute content
 digests, and compare the files of two builds and the serializable forms of two elements.
@@ -130,12 +136,13 @@ digests, and compare the files of two builds and the serializable forms of two e
    - byte identity's Phase 0, the specification of the serializable form and the encoding, with the strings
      document's decisions on the format, made on 2026-11-20: well-formed UTF-8 in files (its decision 1, for
      serialization), the UTF-16 orders in existing versions (9), and ASCII path segments in path provider V1 (10).
-     A draft, `docs/reference/pelt-format.md`, was written the same day, and reviews have corrected it since.
-     Byte identity's decisions 10, 11, and 13, on the digest encoding, on Float and Decimal in the serializable
-     form, and on the text encoding, were made on 2026-12-14, each as the draft proposed, and decision 11 was revised
-     on 2026-12-18;
-   - the fixes for the bugs in the reference ID parser that the draft's first review found, which reject no ID that a
-     writer wrote (byte identity's Phase 0), one per bug;
+     A draft was written the same day, and reviews corrected it. Byte identity's decisions 10, 11, and 13, on the
+     digest encoding, on Float and Decimal in the serializable form, and on the text encoding, were made on
+     2026-12-14, each as the draft proposed, and decision 11 was revised on 2026-12-18. Since 2026-12-26, it has
+     been ready to merge, as `docs/reference/pelt-format.md` on branch `serialization/pelt_specification`. Merging
+     it comes first, since the versions plan's Phase 2 waits for it, and byte identity's Phase 3 builds on it;
+   - the fixes for the bugs in the reference ID parser that the first review of that draft found, which reject no
+     ID that a writer wrote (byte identity's Phase 0), one per bug;
    - the strings document's remaining hazard fixes (its section 8), one per bug, beginning with two checks that
      keep legend-pure's fixes from being undone: the build rule against default-charset calls (its item 1), and
      test runs under another charset and another locale (its item 8); and its scans of existing models;
