@@ -23,7 +23,7 @@ The proposal offers the rule that the [roadmap](2026-10-16-pelt-serialization-ro
 the serialization plans, to meet the [byte-identity plan](2026-10-15-pelt-byte-identity.md)'s decision 14 for
 Decimals. Related: that plan's
 [section 5](2026-10-15-pelt-byte-identity.md#5-other-details-a-specification-has-to-pin-down) and
-[F3](2026-10-15-pelt-byte-identity.md#f3-graph-to-content-rules-for-a-second-compiler), and the draft specification,
+[F3](2026-10-15-pelt-byte-identity.md#f3-graph-to-content-rules-for-a-second-compiler), and the PELT specification,
 `docs/reference/pelt-format.md`, sections 5.1 and 5.3.
 
 ## Summary
@@ -232,9 +232,9 @@ the specification bounds magnitudes, within that limit, as well as scales, which
 does. Of the two needs that byte identity's section 5 states, the rule leaves no negative scale, and it renames
 nothing, so it needs no scan and can come at once, before or after Phase 3's corpus.
 
-**It fits byte identity's decision 11,** by which the serializable form holds canonical numerals. This rule's canonical
-numerals are the ones that the draft specification defines for Decimals (its section 5.1), so `7.5d` and `7.50d`,
-different Decimals under this rule, have different forms.
+**It fits byte identity's decision 11,** by which the serializable form holds canonical numerals. This rule's
+canonical numerals are the ones that the draft of the PELT specification defined for Decimals before 3.2 was chosen
+(its section 5.1), so `7.5d` and `7.50d`, different Decimals under this rule, have different forms.
 
 **Beyond the compiled graph,** the same factory makes the interpreted engine's Decimals at run time: for example
 `parseDecimal` (through `ParsePrimitive.java:55`), `round` given a negative scale (`RoundWithScale.java:58`), and values
@@ -336,7 +336,7 @@ proposes would serve: they let a later addition that readers must know up front 
 records uses a metadata version that earlier readers reject. Without them, it takes a metadata version written for
 those modules only.
 
-**It fits byte identity's decision 11,** as 3.1 does, once the draft specification's definition of a Decimal's canonical
+**It fits byte identity's decision 11,** as 3.1 does, once the specification's definition of a Decimal's canonical
 numeral (its section 5.1) gains the exponent. So `1.5e3d` and `1.50e3d`, named `15E2` and `150E1`, have different forms,
 as `7.5d` and `7.50d` do.
 
@@ -456,8 +456,8 @@ come later (section 10.3). The first release after 5.116.0 is the first with the
 
 Two things that follow from it were done the same day:
 
-- **The specification,** on branch `serialization/pelt_format`, now has the encoding, the canonical numeral of a Decimal
-  with an exponent, and test vectors.
+- **The specification,** now on branch `serialization/pelt_specification`, has the encoding, the canonical numeral
+  of a Decimal with an exponent, and test vectors.
 - **The content digest** of byte identity's Phase 1 ([#1423], merged on 2026-12-23) now hashes a Decimal's canonical
   numeral. Until then, on its branch, it hashed the plain string, which gave `1e3d` and `1000d` one digest.
 

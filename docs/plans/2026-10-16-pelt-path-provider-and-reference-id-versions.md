@@ -1,9 +1,9 @@
 # Plan: more than one path provider or reference ID version
 
-Status: proposal, 2026-10-16, revised 2026-12-22. This plan merges two earlier ones, on path provider versions
+Status: proposal, 2026-10-16, revised 2026-12-26. This plan merges two earlier ones, on path provider versions
 (2026-10-15) and on reference ID versions (2026-10-16), which shared their mechanism. Phase 1 is done: its four
-fixes are merged ([#1371], [#1372], [#1373], and [#1398]). Phase 2 adds to the PELT specification, now a reviewed
-draft, so it can be done once that draft is merged. Phase 3 waits until a second version of either extension is
+fixes are merged ([#1371], [#1372], [#1373], and [#1398]). Phase 2 adds to the PELT specification, which is
+ready to merge, so it can be done once that is merged. Phase 3 waits until a second version of either extension is
 wanted.
 Related: [byte-identical PELT files](2026-10-15-pelt-byte-identity.md),
 [PELT consistency checks](2026-10-15-pelt-consistency-checks.md), and the
