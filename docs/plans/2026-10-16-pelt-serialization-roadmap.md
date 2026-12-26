@@ -23,7 +23,7 @@ how they depend on each other, the rules they share, and the order to do them in
   serializable form and its digest encoding (Phase 0), the serializable-form tooling (Phase 1), the generator,
   the encoders that take serializable forms, canonical uncompressed payloads, and the check of the compiler's
   determinism (Phase 2), and the conformance corpus, which their file joins (Phase 3). They also depend on the
-  compiler fixes that the determinism check calls for, which byte identity leaves to a separate plan. Without
+  compiler fixes that the determinism check calls for, which are made apart from byte identity. Without
   them, a dependency rebuilt from unchanged sources can get different ECDs, which fails the referenced-element
   check of every module that refers to an element whose ECD changed, and two compilations of `core_relational`
   already differ ([measurements, section 7](2026-11-18-pelt-compression-measurements.md#7-other-findings)). ECDs
@@ -147,9 +147,13 @@ digests, and compare the files of two builds and the serializable forms of two e
      keep legend-pure's fixes from being undone: the build rule against default-charset calls (its item 1), and
      test runs under another charset and another locale (its item 8); and its scans of existing models;
    - byte identity's Phase 2, begun on 2026-12-23 with the split of the element serializer into a generator and an
-     encoder, which is written, on branch `serialization/pelt_generator`, and not yet merged.
-2. **Next:** byte identity's Phase 3; the compiler fixes that its Phase 2 calls for, in a plan of their own; and the
-   versions plan's Phase 2 once the specification is merged.
+     encoder, merged on 2026-12-26 ([#1426]). The rest was written that day, on branch
+     `serialization/pelt_round_trips`, except for the name checks that wait for its decision 7;
+   - the compiler fixes that byte identity's Phase 2 calls for, for three bugs
+     ([determinism findings](2026-10-15-pelt-byte-identity.md#determinism-findings)). One of them also makes the
+     compiler infer a wrong type, so its fix is on a branch of its own, `compiler/relation_type_hash`, and needs
+     testing with legend-engine. The other two share `compiler/relational_mapping_order`.
+2. **Next:** byte identity's Phase 3; and the versions plan's Phase 2 once the specification is merged.
 3. **Then:** the consistency checks, with Phases 1 and 2 in one release, once byte identity's Phase 3, the
    compiler fixes that its Phase 2 calls for, and the versions plan's Phase 2 are done.
    Meanwhile, the rest of byte identity's Phase 5, which adopted the canonical encoder: its corpus files and its
@@ -184,3 +188,4 @@ digests, and compare the files of two builds and the serializable forms of two e
 [#1422]: https://github.com/finos/legend-pure/pull/1422
 [#1423]: https://github.com/finos/legend-pure/pull/1423
 [#1424]: https://github.com/finos/legend-pure/pull/1424
+[#1426]: https://github.com/finos/legend-pure/pull/1426
