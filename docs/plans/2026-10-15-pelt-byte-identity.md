@@ -15,9 +15,11 @@ so. On 2026-12-22, F2, an uncompressed counterpart for every compressed file, wa
 encoder leaves nothing that needs one. The same day, the rule for Decimal names was chosen, so decision 14 is
 settled: a Decimal of negative scale is named with an exponent. That was merged on 2026-12-23 ([#1424]), and the
 specification has it. Phase 1's tools were merged the same day ([#1423]). Phase 2 began then too, with the split of
-`SerializerV1`, which was merged on 2026-12-26 ([#1426]). The same day, Phase 0's document was made ready to merge,
-and the rest of Phase 2 was written, except for the name checks that wait for decision 7. Its determinism check found
-three compiler bugs, which are fixed outside this plan, on two branches.
+`SerializerV1`, which was merged on 2026-12-26 ([#1426]). Phase 0's document ([#1428]) and the rest of Phase 2
+([#1429]), except for the name checks that wait for decision 7, were merged on 2026-12-27. Phase 2's determinism
+check found three compiler bugs, which are fixed outside this plan: two were fixed the same day ([#1430]), and the
+fix for the third is in review ([#1431]). Phase 3 also began that day, with the text encoding in Java, which is in
+review ([#1432]).
 
 ## Goal
 
@@ -784,14 +786,13 @@ serializable forms. It comes in Phase 6.
 
 Exit: someone can write a decoder, an encoder, and the content digest from the document alone. Phase 6 tests that.
 
-**Status (2026-12-26):** ready to merge, as `docs/reference/pelt-format.md` on branch
-`serialization/pelt_specification`. It was drafted on 2026-11-20, on branch `serialization/pelt_format`, which the
-new branch replaces, and was then revised after each review, decision, and fix. It has the strings document's
-decisions 1 (for serialization), 9, and 10, and this plan's decisions 6, 10, 11, 13, and 14, and its section 14 is
-Phase 5's canonical deflate encoder. It describes the files that legend-pure writes from the first release after
-5.116.0, and its section 12 says how the files of earlier releases can differ. It stands on its own and cites no
-plan, since the plans may never be merged. It no longer lists the bugs found while it was a draft, so they are
-recorded here.
+**Status (2026-12-27):** done. The document is [PELT Format](../reference/pelt-format.md), merged on 2026-12-27
+([#1428]). It was drafted on 2026-11-20, and was then revised after each review, decision, and fix. It has the strings
+document's decisions 1 (for serialization), 9, and 10, and this plan's decisions 6, 10, 11, 13, and 14, and its
+section 14 is Phase 5's canonical deflate encoder. It describes the files that legend-pure writes from the first
+release after 5.116.0, and its section 12 says how the files of earlier releases can differ. It stands on its own and
+cites no plan, since the plans may never be merged. It no longer lists the bugs found while it was a draft, so they
+are recorded here.
 
 - **Checked against the files.** A reader and writer written in Python from the draft alone decoded every element
   and module metadata file of the 5.112.1 platform and pure jars and of 142 legend-engine jars at 5.3.1-SNAPSHOT,
@@ -956,9 +957,9 @@ production calls the tools yet.
 Exit: serializable forms, and files written with the default versions, are identical across repeated builds and
 across the matrix, or every difference is one in content, recorded for a separate fix.
 
-**Status (2026-12-26):** written, except for the name checks that wait for decision 7. Beyond the items marked above
-as merged, the split of `SerializerV1` was merged that day ([#1426]). The generator's back references and the
-round-trip tests are on branch `serialization/pelt_round_trips`.
+**Status (2026-12-27):** done, except for the name checks that wait for decision 7. Beyond the items marked above as
+merged, the split of `SerializerV1` was merged on 2026-12-26 ([#1426]), and the generator's back references and the
+round-trip tests on 2026-12-27 ([#1429]).
 
 - **`SerializableConcreteElementGenerator`** is the generator. `SerializerV1` is now only an encoder, and checks a
   whole form before it writes any of it.
@@ -1016,9 +1017,9 @@ of them shuffled, gave the same 49,037 files. The fix hashes a relation type by 
 and primary keys in the order of the source. It changes the element files of the test elements above, and could change
 others that depend on the inferred type.
 
-The fixes go into legend-pure on two branches. The first bug has one of its own, `compiler/relation_type_hash`, since
-its fix changes inferred types and needs testing with legend-engine. The other two, which are alike, share
-`compiler/relational_mapping_order`.
+The fixes go into legend-pure in two pull requests. The first bug has one of its own ([#1431]), since its fix changes
+inferred types and needed testing with legend-engine. A legend-engine build with it has succeeded, and it is in review.
+The other two, which are alike, share one, which was merged on 2026-12-27 ([#1430]).
 
 What the check has not covered:
 
@@ -1067,6 +1068,20 @@ What the check has not covered:
   A compiler additionally runs `generate(compile(sources)) == dump` for every file of each case, and, once it has a
   writer, `compile(sources) == file`, written with the same versions. Platform's own sources are the largest single
   test.
+
+**Status (2026-12-28):** begun on 2026-12-27 with the text encoding in Java, which is in review ([#1432]).
+
+- **`PeltTextWriter` and `PeltTextReader`** write and read the content of every kind of PELT file as the text that
+  the specification's section 11 defines. The reader accepts any JSON layout and any order of keys, and rejects
+  everything else that the writer would write differently, so that a mistake in a corpus file is not corrected in
+  silence.
+- **Checked against Python.** For 9,607 files, all of those in 11 legend-pure jars at 5.116.1-SNAPSHOT and one in 15
+  of those in 122 legend-engine jars at 5.6.1-SNAPSHOT, Java and the Python reader and writer of Phase 0 wrote the
+  same text, and Java read each text back as the same content. In about 84,000 random changes to such texts, the
+  reader never corrected one in silence (verified).
+- **What is left:** the synthetic edge cases, the code that runs the corpus, which can use the round-trip checks of
+  Phase 2, and the expected files. Those come last, since the compiler fix still in review ([#1431]) can change
+  them. Packaging needs decision 8.
 
 ### Phase 4: measurements, encoder prototype, and decision gate
 
@@ -1353,3 +1368,8 @@ critical path for the invariant.
 [#1423]: https://github.com/finos/legend-pure/pull/1423
 [#1424]: https://github.com/finos/legend-pure/pull/1424
 [#1426]: https://github.com/finos/legend-pure/pull/1426
+[#1428]: https://github.com/finos/legend-pure/pull/1428
+[#1429]: https://github.com/finos/legend-pure/pull/1429
+[#1430]: https://github.com/finos/legend-pure/pull/1430
+[#1431]: https://github.com/finos/legend-pure/pull/1431
+[#1432]: https://github.com/finos/legend-pure/pull/1432

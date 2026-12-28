@@ -456,8 +456,8 @@ come later (section 10.3). The first release after 5.116.0 is the first with the
 
 Two things that follow from it were done the same day:
 
-- **The specification,** now on branch `serialization/pelt_specification`, has the encoding, the canonical numeral
-  of a Decimal with an exponent, and test vectors.
+- **The specification,** merged on 2026-12-27 ([#1428]), has the encoding, the canonical numeral of a Decimal with an
+  exponent, and test vectors.
 - **The content digest** of byte identity's Phase 1 ([#1423], merged on 2026-12-23) now hashes a Decimal's canonical
   numeral. Until then, on its branch, it hashed the plain string, which gave `1e3d` and `1000d` one digest.
 
@@ -898,3 +898,4 @@ Floats, with the limit above. If a model needs such numbers, write exponents, wi
 
 [#1423]: https://github.com/finos/legend-pure/pull/1423
 [#1424]: https://github.com/finos/legend-pure/pull/1424
+[#1428]: https://github.com/finos/legend-pure/pull/1428
