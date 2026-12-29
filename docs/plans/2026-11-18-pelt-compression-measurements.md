@@ -338,9 +338,10 @@ gives 7.5% less. No structural encoding was measured.
   - in four functions over relations, the number of instances, mostly generic types, which differs by 1 to 29;
   - in two mappings, the order of a class mapping's `stores`, which differs only from the build.
 
-  The plan treats such differences as compiler bugs for a separate plan, and its Phase 2 detects them. These are
-  cases for it to find. They also show that the counterparts compared here are equal only where the compiler is
-  deterministic: every other file of `core_relational` matched.
+  The plan treats such differences as compiler bugs to fix separately. Its Phase 2 has since found their causes,
+  and the fixes are merged ([determinism findings](2026-10-15-pelt-byte-identity.md#determinism-findings)). The
+  differences also show that the counterparts compared here are equal only where the compiler is deterministic:
+  every other file of `core_relational` matched.
 - **Write-if-modified reads back what it has just written.** `FileWriteTools.writeIfModified` writes a temporary
   file, then reads it back to compare it with the existing file. Here, reading a file just written takes about
   10 ms, against 0.2 ms for the existing file. That is consistent with real-time scanning of new files. As a result,

@@ -17,9 +17,9 @@ settled: a Decimal of negative scale is named with an exponent. That was merged 
 specification has it. Phase 1's tools were merged the same day ([#1423]). Phase 2 began then too, with the split of
 `SerializerV1`, which was merged on 2026-12-26 ([#1426]). Phase 0's document ([#1428]) and the rest of Phase 2
 ([#1429]), except for the name checks that wait for decision 7, were merged on 2026-12-27. Phase 2's determinism
-check found three compiler bugs, which are fixed outside this plan: two were fixed the same day ([#1430]), and the
-fix for the third is in review ([#1431]). Phase 3 also began that day, with the text encoding in Java, which is in
-review ([#1432]).
+check found three compiler bugs, which were fixed outside this plan: the fixes for two were merged the same day
+([#1430]), and the fix for the third on 2026-12-29 ([#1431]). Phase 3 also began on 2026-12-27, with the text encoding
+in Java, which was merged on 2026-12-29 ([#1432]).
 
 ## Goal
 
@@ -957,7 +957,7 @@ production calls the tools yet.
 Exit: serializable forms, and files written with the default versions, are identical across repeated builds and
 across the matrix, or every difference is one in content, recorded for a separate fix.
 
-**Status (2026-12-27):** done, except for the name checks that wait for decision 7. Beyond the items marked above as
+**Status (2026-12-29):** done, except for the name checks that wait for decision 7. Beyond the items marked above as
 merged, the split of `SerializerV1` was merged on 2026-12-26 ([#1426]), and the generator's back references and the
 round-trip tests on 2026-12-27 ([#1429]).
 
@@ -976,8 +976,8 @@ round-trip tests on 2026-12-27 ([#1429]).
   source, and of m3-core's test modules, two of which have no elements. Each file decodes and encodes again to the same
   bytes. Each element file holds the form generated from the graph, and the element back reference files, from all
   modules together, hold the back references generated from the graph.
-- **The compiler is not deterministic,** for three reasons, all in content. None is in the encoding. See
-  [Determinism findings](#determinism-findings).
+- **The compiler was not deterministic,** for three reasons, all in content. None was in the encoding. All three are
+  fixed. See [Determinism findings](#determinism-findings).
 - **Ties inside elements.** An element file sorts the reference usages among the element's own instances by owner,
   property name, and offset, and leaves those that tie in the graph's order. [#1420] sorted ties by source
   information only in back-reference files. Phase 4's engine modules have seven such ties, in two elements, all
@@ -986,8 +986,9 @@ round-trip tests on 2026-12-27 ([#1429]).
 
 #### Determinism findings
 
-Measured on 2026-12-26, with the split of `SerializerV1`, by building the same modules in fresh JVMs and comparing the
-files. Shuffled builds load the source files in a random order. That does change the order in which the compiler works.
+Measured on 2026-12-26, with the split of `SerializerV1` and before the fixes below, by building the same modules in
+fresh JVMs and comparing the files. Shuffled builds load the source files in a random order. That does change the order
+in which the compiler works.
 
 - **legend-pure's nine modules: no difference in 3,501 files.** The builds compared were a repeated one, JDK 11, 17, 21,
   and 25 on Windows, JDK 11 and 25 on Linux, modules compiled together and one at a time, and five shuffled builds.
@@ -1017,9 +1018,10 @@ of them shuffled, gave the same 49,037 files. The fix hashes a relation type by 
 and primary keys in the order of the source. It changes the element files of the test elements above, and could change
 others that depend on the inferred type.
 
-The fixes go into legend-pure in two pull requests. The first bug has one of its own ([#1431]), since its fix changes
-inferred types and needed testing with legend-engine. A legend-engine build with it has succeeded, and it is in review.
-The other two, which are alike, share one, which was merged on 2026-12-27 ([#1430]).
+The fixes went into legend-pure in two pull requests. The first bug had one of its own ([#1431]), since its fix changes
+inferred types and needed testing with legend-engine. It was merged on 2026-12-29, after a legend-engine build with it
+succeeded. The other two, which are alike, shared one, which was merged on 2026-12-27 ([#1430]). A build of
+legend-engine's 18 modules on JDK 17 with the code of both gives the same files as the experimental fix.
 
 What the check has not covered:
 
@@ -1069,7 +1071,7 @@ What the check has not covered:
   writer, `compile(sources) == file`, written with the same versions. Platform's own sources are the largest single
   test.
 
-**Status (2026-12-28):** begun on 2026-12-27 with the text encoding in Java, which is in review ([#1432]).
+**Status (2026-12-29):** begun on 2026-12-27 with the text encoding in Java, which was merged on 2026-12-29 ([#1432]).
 
 - **`PeltTextWriter` and `PeltTextReader`** write and read the content of every kind of PELT file as the text that
   the specification's section 11 defines. The reader accepts any JSON layout and any order of keys, and rejects
@@ -1080,8 +1082,8 @@ What the check has not covered:
   same text, and Java read each text back as the same content. In about 84,000 random changes to such texts, the
   reader never corrected one in silence (verified).
 - **What is left:** the synthetic edge cases, the code that runs the corpus, which can use the round-trip checks of
-  Phase 2, and the expected files. Those come last, since the compiler fix still in review ([#1431]) can change
-  them. Packaging needs decision 8.
+  Phase 2, and the expected files, which waited for the last compiler fix ([#1431]), since it could change them.
+  Packaging needs decision 8.
 
 ### Phase 4: measurements, encoder prototype, and decision gate
 

@@ -1,11 +1,11 @@
 # Plan: PELT consistency checks
 
-Status: proposal, 2026-10-15, revised 2026-12-22.
+Status: proposal, 2026-10-15, revised 2026-12-29.
 Prerequisites: [byte-identical PELT files](2026-10-15-pelt-byte-identity.md), through its Phase 3, whose
-conformance corpus this plan's Phase 1 adds to, and the compiler fixes that the byte-identity plan's Phase 2 calls
-for, which are made apart from it; and
+conformance corpus this plan's Phase 1 adds to; and
 [path provider and reference ID versions](2026-10-16-pelt-path-provider-and-reference-id-versions.md), through its
-Phase 2, which adds the R6 that reduces each external reference to its element. This plan starts after all three.
+Phase 2, which adds the R6 that reduces each external reference to its element. This plan starts after both. It also
+needed the compiler fixes that the byte-identity plan's Phase 2 called for, which are merged ([#1430], [#1431]).
 Related: the [roadmap](2026-10-16-pelt-serialization-roadmap.md), for how the plans fit together.
 
 ## Goal
@@ -30,7 +30,7 @@ only on a digest mismatch and checks whether the change affects what the module 
 ## Constraints
 
 - **PELT content is stable.** The checks rely on what the byte-identity plan's Phase 2 establishes, together with
-  any compiler fixes its determinism check calls for: the same sources, compiled by the same legend-pure version,
+  the compiler fixes its determinism check called for: the same sources, compiled by the same legend-pure version,
   produce the same logical content in every environment and language, and its uncompressed encoding is canonical.
   Digests here are computed from that plan's
   [serializable form](2026-10-15-pelt-byte-identity.md#f0-the-serializable-form) of each element, in its digest
@@ -498,3 +498,5 @@ digest-version scenario.
    layout fixed across format versions, so that earlier loaders can still read every module's MCDs.
 
 [#1413]: https://github.com/finos/legend-pure/pull/1413
+[#1430]: https://github.com/finos/legend-pure/pull/1430
+[#1431]: https://github.com/finos/legend-pure/pull/1431
