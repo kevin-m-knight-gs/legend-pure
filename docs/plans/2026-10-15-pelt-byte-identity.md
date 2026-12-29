@@ -856,7 +856,8 @@ are recorded here.
   - **Escapes in keys that writers never write,** which `StringEscape.unescape` reads (`GraphPath.java:1191`):
     those listed in item 9 of the [strings document's section
     8](2026-11-06-cross-platform-strings.md#8-hazards-to-fix-whatever-is-chosen), and backslash-u escapes with
-    lowercase hexadecimal digits, which are valid in literals.
+    lowercase hexadecimal digits, which are valid in literals. It also reads characters that writers always escape,
+    such as U+00E9 or a line feed, when they are not escaped.
 
   Fix them one per bug, so that the parser rejects such IDs. The fixes change no file, and the check below shows
   that none rejects an ID that a writer wrote, so they can come at once. Item 9's fixes to `unescape` reject the
@@ -1097,8 +1098,12 @@ What the check has not covered:
 - **Left out of the synthetic cases,** since the strings document's decisions on coordinates may change their
   positions: sources with unescaped supplementary characters, a byte order mark, or lines that end in CR alone. They
   can be added once those decisions are made.
-- **Found:** the specification lets the year of a date be any `i32`, but legend-pure's readers reject a year outside
-  -999,999,999 to 999,999,999, the range of Java's `Year`. Which of the two should change is not decided.
+- **Found:** the specification let the year of a date be any `i32`, but legend-pure's readers reject a year outside
+  -999,999,999 to 999,999,999, the range of Java's `Year`. On 2026-12-29, it was decided that the specification takes
+  that range, which changes no file: legend-pure has had the limit since before it wrote PELT files. The change is
+  written, but not yet merged. The specification also lets the month, day, hour, minute, and second each be from 0 to
+  127, while legend-pure's readers reject a date that does not exist, such as February 30, and a time such as 24:00.
+  Whether to narrow those too is not decided.
 - **What is left:** the packaging, with the real modules, the LICENSE, and the NOTICE; and a Java test of the
   specification's vectors for 3- and 4-byte string IDs, which no Java test uses yet.
 
