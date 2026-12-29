@@ -27,6 +27,8 @@ import org.junit.Assert;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import java.util.regex.Pattern;
+
 // WRITE IN MODELING A TEST WITH AN INSTANCE USING A PROPERTY NOT DEFINED IN THE CLASS
 // "function func(emp:Employee[1]):HomeAddress[1]\n" + was compiling where it should be "function func(emp:Employee<Address>[1]):HomeAddress[1]\n"
 
@@ -139,6 +141,103 @@ public class TestIsGenericCompatibleWith extends AbstractPureTestWithCoreCompile
         CoreInstance copy = GenericType.copyGenericType(genericType, processorSupport);
         Assert.assertTrue(GenericType.genericTypesEqual(genericType, copy, processorSupport));
         Assert.assertTrue(GenericType.isGenericCompatibleWith(genericType, copy, processorSupport));
+    }
+
+    @Test
+    public void testFunctionsOfFunctions()
+    {
+        String takesInteger = "Function<{Integer[1]->Any[1]}>";
+        String takesNumber = "Function<{Number[1]->Any[1]}>";
+        assertFunctionSubtype(takesNumber, takesInteger);
+        assertFunctionSubtype(functionOf(takesInteger), functionOf(takesNumber));
+        assertFunctionSubtype(functionOf(functionOf(takesNumber)), functionOf(functionOf(takesInteger)));
+
+        String returnsInteger = "Function<{String[1]->Integer[1]}>";
+        String returnsNumber = "Function<{String[1]->Number[1]}>";
+        assertFunctionSubtype(returnsInteger, returnsNumber);
+        assertFunctionSubtype(functionOf(returnsNumber), functionOf(returnsInteger));
+        assertFunctionSubtype(functionOf(functionOf(returnsInteger)), functionOf(functionOf(returnsNumber)));
+    }
+
+    @Test
+    public void testFunctionsOfFunctionSubclasses()
+    {
+        String function = "Function<{String[1]->Number[1]}>";
+        String lambda = "LambdaFunction<{String[1]->Number[1]}>";
+        assertFunctionSubtype(lambda, function);
+        assertFunctionSubtype(functionOf(function), functionOf(lambda));
+
+        // Both the class and the function type are more specific
+        String integerLambda = "LambdaFunction<{String[1]->Integer[1]}>";
+        assertFunctionSubtype(integerLambda, function);
+        assertFunctionSubtype(functionOf(function), functionOf(integerLambda));
+    }
+
+    @Test
+    public void testFunctionsOfAnyFunction()
+    {
+        assertFunctionSubtype("Function<{String[1]->Number[1]}>", "Function<Any>");
+        assertFunctionSubtype(functionOf("Function<Any>"), functionOf("Function<{String[1]->Number[1]}>"));
+    }
+
+    @Test
+    public void testPropertyWithFunctionOfFunction()
+    {
+        String source = "Class TestClass\n" +
+                "{\n" +
+                "  fn : Function<{Function<{String[1]->%s[1]}>[1]->Any[1]}>[1];\n" +
+                "}\n" +
+                "function test():TestClass[1]\n" +
+                "{\n" +
+                "  ^TestClass(fn = {f:Function<{String[1]->%s[1]}>[1] | 1})\n" +
+                "}\n";
+        compileTestSource("fromString.pure", String.format(source, "Integer", "Number"));
+        clearRuntime();
+
+        PureCompilationException e = Assert.assertThrows(PureCompilationException.class, () -> compileTestSource("fromString.pure", String.format(source, "Number", "Integer")));
+        assertPureException(PureCompilationException.class, "Type Error: LambdaFunction<{Function<{String[1]->Integer[1]}>[1]->Integer[1]}> not a subtype of Function<{Function<{String[1]->Number[1]}>[1]->Any[1]}>", e);
+    }
+
+    @Test
+    public void testArgumentWithFunctionOfFunction()
+    {
+        String source = "function apply(fn:Function<{Function<{String[1]->%s[1]}>[1]->Any[1]}>[1]):Any[1]\n" +
+                "{\n" +
+                "  $fn\n" +
+                "}\n" +
+                "function test():Any[1]\n" +
+                "{\n" +
+                "  apply({f:Function<{String[1]->%s[1]}>[1] | 1})\n" +
+                "}\n";
+        compileTestSource("fromString.pure", String.format(source, "Integer", "Number"));
+        clearRuntime();
+
+        PureCompilationException e = Assert.assertThrows(PureCompilationException.class, () -> compileTestSource("fromString.pure", String.format(source, "Number", "Integer")));
+        assertPureException(PureCompilationException.class, Pattern.compile("The system can't find a match for the function: apply\\(.*", Pattern.DOTALL), e);
+    }
+
+    private static String functionOf(String type)
+    {
+        return "Function<{" + type + "[1]->Any[1]}>";
+    }
+
+    private void assertFunctionSubtype(String subtype, String supertype)
+    {
+        compileTestSource("fromString.pure", "Class TestClass\n" +
+                "{\n" +
+                "  subtype : " + subtype + "[1];\n" +
+                "  supertype : " + supertype + "[1];\n" +
+                "}\n");
+        MapIterable<String, CoreInstance> props = processorSupport.class_getSimplePropertiesByName(runtime.getCoreInstance("TestClass"));
+        CoreInstance sub = Instance.getValueForMetaPropertyToOneResolved(processorSupport.function_getFunctionType(props.get("subtype")), M3Properties.returnType, processorSupport);
+        CoreInstance sup = Instance.getValueForMetaPropertyToOneResolved(processorSupport.function_getFunctionType(props.get("supertype")), M3Properties.returnType, processorSupport);
+
+        String message = subtype + " / " + supertype;
+        Assert.assertTrue(message, GenericType.isGenericCompatibleWith(sub, sup, true, processorSupport));
+        Assert.assertFalse(message, GenericType.isGenericCompatibleWith(sup, sub, true, processorSupport));
+        Assert.assertTrue(message, GenericType.isGenericCompatibleWith(sup, sub, false, processorSupport));
+        Assert.assertFalse(message, GenericType.isGenericCompatibleWith(sub, sup, false, processorSupport));
+        clearRuntime();
     }
 
     @Test

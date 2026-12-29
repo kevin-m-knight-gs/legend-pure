@@ -476,8 +476,9 @@ public class GenericType
             }
 
             // Function: we need to check Covariance and ContraVariance
-            CoreInstance functionType = resolveFunctionGenericType(genericType, processorSupport);
-            CoreInstance otherFunctionType = resolveFunctionGenericType(otherGenericType, processorSupport);
+            // If this is contravariant, the function types must be swapped, as the raw types are above
+            CoreInstance functionType = resolveFunctionGenericType(covariant ? genericType : otherGenericType, processorSupport);
+            CoreInstance otherFunctionType = resolveFunctionGenericType(covariant ? otherGenericType : genericType, processorSupport);
 
             return isFunctionTypeCompatible(functionType, otherFunctionType, processorSupport);
         }
