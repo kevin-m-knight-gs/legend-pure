@@ -15,6 +15,7 @@
 package org.finos.legend.pure.m3.tests.elements.relation;
 
 import org.eclipse.collections.api.factory.Lists;
+import org.eclipse.collections.api.list.ListIterable;
 import org.finos.legend.pure.m3.coreinstance.meta.pure.metamodel.extension.Stereotype;
 import org.finos.legend.pure.m3.coreinstance.meta.pure.metamodel.extension.TaggedValue;
 import org.finos.legend.pure.m3.coreinstance.meta.pure.metamodel.function.ConcreteFunctionDefinition;
@@ -334,6 +335,50 @@ public class TestRelationType extends AbstractPureTestWithCoreCompiled
     }
 
     @Test
+    public void testEqualRelationType()
+    {
+        String type = "(a:Integer, b:String[1])";
+        ListIterable<String> notEqual = Lists.fixedSize.with(
+                "(a:Integer, c:String[1])",
+                "(a:Integer, b:Integer[1])",
+                "(a:Integer, b:String)",
+                "(b:String[1], a:Integer)",
+                "(a:Integer)",
+                "(a:Integer, b:String[1], c:Date)");
+        ListIterable<RelationType<?>> types = compileRelationTypes(Lists.mutable.with(type, type).withAll(notEqual));
+        RelationType<?> relationType = types.get(0);
+        Assert.assertTrue(_RelationType.equalRelationType(relationType, relationType, processorSupport));
+        Assert.assertNotSame(relationType, types.get(1));
+        Assert.assertTrue(_RelationType.equalRelationType(relationType, types.get(1), processorSupport));
+        notEqual.forEachWithIndex((other, i) ->
+        {
+            Assert.assertFalse(type + " / " + other, _RelationType.equalRelationType(relationType, types.get(i + 2), processorSupport));
+            Assert.assertFalse(other + " / " + type, _RelationType.equalRelationType(types.get(i + 2), relationType, processorSupport));
+        });
+    }
+
+    @Test
+    public void testCanConcatenateChecksColumnNames()
+    {
+        ListIterable<RelationType<?>> types = compileRelationTypes("(a:Integer, b:String)", "(a:Integer, c:String)", "(b:String, a:Integer)", "(a:Integer, ?:String)");
+        Assert.assertTrue("same names", canConcatenate(types.get(0), types.get(0)));
+        Assert.assertFalse("different names", canConcatenate(types.get(0), types.get(1)));
+        Assert.assertFalse("different names", canConcatenate(types.get(1), types.get(0)));
+        Assert.assertFalse("different order", canConcatenate(types.get(0), types.get(2)));
+        Assert.assertTrue("wildcard", canConcatenate(types.get(0), types.get(3)));
+        Assert.assertTrue("wildcard", canConcatenate(types.get(3), types.get(1)));
+    }
+
+    @Test
+    public void testContainsExtendedPrimitiveType()
+    {
+        ListIterable<RelationType<?>> types = compileRelationTypes("(a:Integer, b:String)", "(a:Varchar(10), b:String)", "(a:Integer, b:Varchar(10))");
+        Assert.assertFalse(_RelationType.containsExtendedPrimitiveType(types.get(0), processorSupport));
+        Assert.assertTrue(_RelationType.containsExtendedPrimitiveType(types.get(1), processorSupport));
+        Assert.assertTrue(_RelationType.containsExtendedPrimitiveType(types.get(2), processorSupport));
+    }
+
+    @Test
     public void testNonExistentColumnTypeInParameter()
     {
         PureCompilationException e = Assert.assertThrows(PureCompilationException.class, () -> compileTestSource("fromString.pure",
@@ -376,5 +421,34 @@ public class TestRelationType extends AbstractPureTestWithCoreCompiled
         assertPureException(
                 PureCompilationException.class,
                 "test::FakeInt has not been defined!", "fromString.pure", 5, 32, 5, 32, 5, 38, e);
+    }
+
+    private static boolean canConcatenate(RelationType<?> one, RelationType<?> two)
+    {
+        return _RelationType.canConcatenate(processorSupport.type_wrapGenericType(one), processorSupport.type_wrapGenericType(two), processorSupport);
+    }
+
+    private static ListIterable<RelationType<?>> compileRelationTypes(String... relationTypes)
+    {
+        return compileRelationTypes(Lists.fixedSize.with(relationTypes));
+    }
+
+    private static ListIterable<RelationType<?>> compileRelationTypes(ListIterable<String> relationTypes)
+    {
+        StringBuilder source = new StringBuilder("Primitive Varchar(x:Integer[1]) extends String\n" +
+                "[\n" +
+                "  $this->length() <= $x\n" +
+                "]\n");
+        relationTypes.forEachWithIndex((relationType, i) -> source.append("function func").append(i)
+                .append("():meta::pure::metamodel::relation::Relation<").append(relationType).append(">[0..1]\n")
+                .append("{\n")
+                .append("  [];\n")
+                .append("}\n"));
+        compileTestSource("fromString.pure", source.toString());
+        return relationTypes.collectWithIndex((relationType, i) ->
+        {
+            FunctionType functionType = (FunctionType) Function.computeFunctionType(runtime.getFunction("func" + i + "__Relation_$0_1$_"), processorSupport);
+            return (RelationType<?>) functionType._returnType()._typeArguments().getFirst()._rawType();
+        });
     }
 }

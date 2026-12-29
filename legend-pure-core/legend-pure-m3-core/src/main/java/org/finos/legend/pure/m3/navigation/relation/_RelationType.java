@@ -39,6 +39,7 @@ import org.finos.legend.pure.m3.coreinstance.meta.pure.metamodel.type.generics.G
 import org.finos.legend.pure.m3.navigation.Instance;
 import org.finos.legend.pure.m3.navigation.M3Paths;
 import org.finos.legend.pure.m3.navigation.M3Properties;
+import org.finos.legend.pure.m3.navigation.PrimitiveUtilities;
 import org.finos.legend.pure.m3.navigation.ProcessorSupport;
 import org.finos.legend.pure.m3.navigation._package._Package;
 import org.finos.legend.pure.m3.navigation.importstub.ImportStub;
@@ -74,19 +75,20 @@ public class _RelationType
     {
         SafeAppendable safeAppendable = SafeAppendable.wrap(appendable);
         safeAppendable.append('(');
-        relationType.getValueForMetaPropertyToMany("columns").forEachWithIndex((c, i) -> _Column.print(((i == 0) ? safeAppendable : safeAppendable.append(", ")), c, processorSupport));
+        relationType.getValueForMetaPropertyToMany(M3Properties.columns).forEachWithIndex((c, i) -> _Column.print(((i == 0) ? safeAppendable : safeAppendable.append(", ")), c, processorSupport));
         safeAppendable.append(')');
         return appendable;
     }
 
     public static Function<?> findColumn(RelationType<?> type, String name, SourceInformation sourceInformation, ProcessorSupport processorSupport)
     {
-        CoreInstance col = Instance.getValueForMetaPropertyToManyResolved(type, "columns", processorSupport).select(c -> Instance.getValueForMetaPropertyToOneResolved(c, M3Properties.name, processorSupport).getName().equals(StringEscape.unescape(name))).getFirst();
+        String unescapedName = StringEscape.unescape(name);
+        Function<?> col = type._columns().detect(c -> unescapedName.equals(c._name()));
         if (col == null)
         {
             throw new PureCompilationException(sourceInformation, "The system can't find the column " + name + " in the Relation " + org.finos.legend.pure.m3.navigation.generictype.GenericType.print(processorSupport.type_wrapGenericType(type), processorSupport));
         }
-        return (Function<?>) col;
+        return col;
     }
 
     public static RelationType<?> build(ListIterable<? extends CoreInstance> cols, SourceInformation pureSourceInformation, ProcessorSupport processorSupport)
@@ -129,7 +131,7 @@ public class _RelationType
         relationType._generalizationsAdd(generalization);
 
         // Set columns
-        relationType.setKeyValues(Lists.mutable.with("columns"), cols);
+        relationType.setKeyValues(Lists.mutable.with(M3Properties.columns), cols);
     }
 
     public static Pair<ListIterable<? extends Column<?, ?>>, ListIterable<? extends Column<?, ?>>> alignColumnSets(RichIterable<? extends Column<?, ?>> candidateColumns, RichIterable<? extends Column<?, ?>> signatureColumns, ProcessorSupport processorSupport)
@@ -142,7 +144,7 @@ public class _RelationType
         _signatureColumns.removeAll(wildCard.collect(Pair::getOne));
 
         // Sort both sets and keep the candidate that aligns to the signature.
-        MutableList<Column<?, ?>> sortedSignatures = Lists.mutable.<Column<?, ?>>withAll(_signatureColumns).sortThisBy(FunctionAccessor::_name);
+        MutableList<Column<?, ?>> sortedSignatures = Lists.mutable.withAll(_signatureColumns).sortThisBy(FunctionAccessor::_name);
         MutableSet<String> signatureNames = sortedSignatures.collect(FunctionAccessor::_name, Sets.mutable.empty());
         MutableList<Column<?, ?>> sortedCandidateSub = _candidateColumns.select(c -> signatureNames.contains(c._name())).sortThisBy(FunctionAccessor::_name);
 
@@ -182,32 +184,49 @@ public class _RelationType
         {
             return false;
         }
-        ListIterable<? extends CoreInstance> col_one = one.getValueForMetaPropertyToMany("columns");
-        ListIterable<? extends CoreInstance> col_two = two.getValueForMetaPropertyToMany("columns");
-        if (col_one.size() != col_two.size())
+        ListIterable<? extends CoreInstance> col_one = one.getValueForMetaPropertyToMany(M3Properties.columns);
+        ListIterable<? extends CoreInstance> col_two = two.getValueForMetaPropertyToMany(M3Properties.columns);
+        int size = col_one.size();
+        if (size != col_two.size())
         {
             return false;
         }
-        return col_one.zip(col_two).injectInto(true, (a, b) ->
+
+        for (int i = 0; i < size; i++)
         {
-            CoreInstance typeOne = Instance.getValueForMetaPropertyToOneResolved(b.getOne().getValueForMetaPropertyToOne(M3Properties.classifierGenericType).getValueForMetaPropertyToMany(M3Properties.typeArguments).get(1), M3Properties.rawType, processorSupport);
-            CoreInstance multiplicityOne = b.getOne().getValueForMetaPropertyToOne(M3Properties.classifierGenericType).getValueForMetaPropertyToMany(M3Properties.multiplicityArguments).get(0);
-            CoreInstance typeTwo = Instance.getValueForMetaPropertyToOneResolved(b.getTwo().getValueForMetaPropertyToOne(M3Properties.classifierGenericType).getValueForMetaPropertyToMany(M3Properties.typeArguments).get(1), M3Properties.rawType, processorSupport);
-            CoreInstance multiplicityTwo = b.getTwo().getValueForMetaPropertyToOne(M3Properties.classifierGenericType).getValueForMetaPropertyToMany(M3Properties.multiplicityArguments).get(0);
-            return a &&
-                    typeOne == typeTwo &&
-                    Multiplicity.multiplicitiesEqual(multiplicityOne, multiplicityTwo) &&
-                    b.getOne().getValueForMetaPropertyToOne(M3Properties.name).getName().equals(b.getTwo().getValueForMetaPropertyToOne(M3Properties.name).getName());
-        });
+            CoreInstance c1 = col_one.get(i);
+            CoreInstance c2 = col_two.get(i);
+
+            if (!PrimitiveUtilities.getStringValue(c1.getValueForMetaPropertyToOne(M3Properties.name)).equals(PrimitiveUtilities.getStringValue(c2.getValueForMetaPropertyToOne(M3Properties.name))))
+            {
+                return false;
+            }
+
+            CoreInstance classifierGenericType1 = c1.getValueForMetaPropertyToOne(M3Properties.classifierGenericType);
+            CoreInstance classifierGenericType2 = c2.getValueForMetaPropertyToOne(M3Properties.classifierGenericType);
+
+            CoreInstance typeOne = Instance.getValueForMetaPropertyToOneResolved(classifierGenericType1.getValueForMetaPropertyToMany(M3Properties.typeArguments).get(1), M3Properties.rawType, processorSupport);
+            CoreInstance typeTwo = Instance.getValueForMetaPropertyToOneResolved(classifierGenericType2.getValueForMetaPropertyToMany(M3Properties.typeArguments).get(1), M3Properties.rawType, processorSupport);
+            if (typeOne != typeTwo)
+            {
+                return false;
+            }
+
+            CoreInstance multiplicityOne = classifierGenericType1.getValueForMetaPropertyToMany(M3Properties.multiplicityArguments).get(0);
+            CoreInstance multiplicityTwo = classifierGenericType2.getValueForMetaPropertyToMany(M3Properties.multiplicityArguments).get(0);
+            if (!Multiplicity.multiplicitiesEqual(multiplicityOne, multiplicityTwo))
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     public static boolean canConcatenate(CoreInstance one, CoreInstance two, ProcessorSupport processorSupport)
     {
         MutableList<Column<?, ?>> columns1 = Lists.mutable.withAll(((RelationType<?>) one.getValueForMetaPropertyToOne(M3Properties.rawType))._columns());
         MutableList<Column<?, ?>> columns2 = Lists.mutable.withAll(((RelationType<?>) two.getValueForMetaPropertyToOne(M3Properties.rawType))._columns());
-
-        return columns1.zip(columns2).injectInto(true, (a, b) -> a &&
-                (b.getOne()._nameWildCard() || b.getTwo()._nameWildCard() || b.getOne()._name().equals(b.getTwo()._name())) &&
+        return columns1.zip(columns2).allSatisfy(b -> (b.getOne()._nameWildCard() || b.getTwo()._nameWildCard() || b.getOne()._name().equals(b.getTwo()._name())) &&
                 (org.finos.legend.pure.m3.navigation.generictype.GenericType.isGenericCompatibleWith(_Column.getColumnType(b.getOne()), _Column.getColumnType(b.getTwo()), processorSupport)
                         || org.finos.legend.pure.m3.navigation.generictype.GenericType.isGenericCompatibleWith(_Column.getColumnType(b.getTwo()), _Column.getColumnType(b.getOne()), processorSupport)
                         || hasMeaningfulCommonType(_Column.getColumnType(b.getOne()), _Column.getColumnType(b.getTwo()), processorSupport)));
@@ -217,7 +236,7 @@ public class _RelationType
     // can still be set-operated when a non-Any common supertype exists; merge() infers it via the same call.
     private static boolean hasMeaningfulCommonType(GenericType a, GenericType b, ProcessorSupport processorSupport)
     {
-        CoreInstance common = org.finos.legend.pure.m3.navigation.generictype.GenericType.findBestCommonGenericType(Lists.mutable.<CoreInstance>with(a, b), true, false, processorSupport);
+        CoreInstance common = org.finos.legend.pure.m3.navigation.generictype.GenericType.findBestCommonGenericType(Lists.mutable.with(a, b), true, false, processorSupport);
         CoreInstance commonRawType = Instance.getValueForMetaPropertyToOneResolved(common, M3Properties.rawType, processorSupport);
         return commonRawType != null && !org.finos.legend.pure.m3.navigation.type.Type.isTopType(commonRawType, processorSupport);
     }
@@ -265,8 +284,8 @@ public class _RelationType
 
     public static boolean containsExtendedPrimitiveType(CoreInstance relationType, ProcessorSupport processorSupport)
     {
-        RelationType<?> rOne = RelationTypeCoreInstanceWrapper.toRelationType(relationType);
-        return rOne._columns().injectInto(false, (a, b) -> a || org.finos.legend.pure.m3.navigation.generictype.GenericType.testContainsExtendedPrimitiveTypes(_Column.getColumnType(b), processorSupport));
+        return ((RelationType<?>) relationType)._columns()
+                .anySatisfy(b -> org.finos.legend.pure.m3.navigation.generictype.GenericType.testContainsExtendedPrimitiveTypes(_Column.getColumnType(b), processorSupport));
     }
 
     public static boolean isRelationTypeFullyConcrete(CoreInstance relationType, boolean checkFunctionTypes, ProcessorSupport processorSupport)
