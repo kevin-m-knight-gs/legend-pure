@@ -154,7 +154,7 @@ Byte identity's first three phases are done as well, except for part of Phase 2:
      the synthetic cases are checked in, and the zip of each release adds the real modules;
    - the versions plan's Phase 2, which adds to the specification;
    - the fixes for the bugs in the reference ID parser that the first review of that draft found, which reject no
-     ID that a writer wrote (byte identity's Phase 0), one per bug;
+     ID that a writer wrote (byte identity's Phase 0), one per bug. They are written, but not yet merged;
    - the strings document's remaining hazard fixes (its section 8), one per bug, beginning with two checks that
      keep legend-pure's fixes from being undone: the build rule against default-charset calls (its item 1), and
      test runs under another charset and another locale (its item 8); and its scans of existing models.

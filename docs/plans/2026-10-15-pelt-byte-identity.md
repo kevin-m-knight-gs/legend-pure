@@ -867,6 +867,12 @@ are recorded here.
   engine files follows the specification's sections 9.1 and 9.2 (verified), so no fix rejects an ID that a writer
   wrote. Nor does any change the specification, which does not list these bugs.
 
+  **Status (2026-12-29):** all three are fixed, one commit each, but not yet merged. In brackets, the parser now
+  accepts only the syntax and whitespace, an index only as it is written, and a key only if escaping its value gives
+  the same text again. Literals are read as before. The fixed parser agrees with a pattern written from the syntax on
+  25.6 million short paths, and reads 1,961,291 reference IDs, from 154 legend-pure and legend-engine jars, back
+  unchanged (verified).
+
 ### Phase 1: serializable-form tooling (F0)
 
 Phase 2 compares builds with these tools, so they come first. They compare values as `Value` does, which is right for
@@ -1101,9 +1107,9 @@ What the check has not covered:
 - **Found:** the specification let the year of a date be any `i32`, but legend-pure's readers reject a year outside
   -999,999,999 to 999,999,999, the range of Java's `Year`. On 2026-12-29, it was decided that the specification takes
   that range, which changes no file: legend-pure has had the limit since before it wrote PELT files. The change is
-  written, but not yet merged. The specification also lets the month, day, hour, minute, and second each be from 0 to
-  127, while legend-pure's readers reject a date that does not exist, such as February 30, and a time such as 24:00.
-  Whether to narrow those too is not decided.
+  written, but not yet merged. With it, the specification also requires dates and times that exist. It let the month,
+  day, hour, minute, and second each be from 0 to 127, while legend-pure's readers have always rejected a date such as
+  February 30 and a time such as 24:00.
 - **What is left:** the packaging, with the real modules, the LICENSE, and the NOTICE; and a Java test of the
   specification's vectors for 3- and 4-byte string IDs, which no Java test uses yet.
 
