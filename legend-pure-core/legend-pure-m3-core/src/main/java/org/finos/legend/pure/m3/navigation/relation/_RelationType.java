@@ -21,6 +21,7 @@ import org.eclipse.collections.api.factory.Lists;
 import org.eclipse.collections.api.factory.Sets;
 import org.eclipse.collections.api.list.ListIterable;
 import org.eclipse.collections.api.list.MutableList;
+import org.eclipse.collections.api.map.MutableMap;
 import org.eclipse.collections.api.set.MutableSet;
 import org.eclipse.collections.api.tuple.Pair;
 import org.eclipse.collections.impl.tuple.Tuples;
@@ -157,25 +158,70 @@ public class _RelationType
         return Tuples.pair(sortedCandidateSub, sortedSignatures);
     }
 
-    public static boolean isCompatibleWith(CoreInstance one, CoreInstance two, ProcessorSupport processorSupport)
+    /**
+     * Whether {@code valueType} is compatible with {@code targetType} covariantly. See
+     * {@link #isCompatibleWith(RelationType, RelationType, boolean, ProcessorSupport)}.
+     */
+    public static boolean isCompatibleWith(CoreInstance valueType, CoreInstance targetType, ProcessorSupport processorSupport)
     {
-        if (!(isRelationType(one, processorSupport) && isRelationType(two, processorSupport)))
+        return isCompatibleWith(valueType, targetType, true, processorSupport);
+    }
+
+    /**
+     * Whether {@code valueType} and {@code targetType} are both relation types, and {@code valueType} is compatible with
+     * {@code targetType}. See {@link #isCompatibleWith(RelationType, RelationType, boolean, ProcessorSupport)}.
+     */
+    public static boolean isCompatibleWith(CoreInstance valueType, CoreInstance targetType, boolean covariant, ProcessorSupport processorSupport)
+    {
+        return isRelationType(valueType, processorSupport) &&
+                isRelationType(targetType, processorSupport) &&
+                isCompatibleWith(RelationTypeCoreInstanceWrapper.toRelationType(valueType), RelationTypeCoreInstanceWrapper.toRelationType(targetType), covariant, processorSupport);
+    }
+
+    /**
+     * <p>Whether a relation type is compatible with a target relation type. If {@code covariant} is true, this is whether
+     * {@code valueType} is a subtype of {@code targetType}, as is needed for a value. If it is false, this is whether
+     * {@code valueType} is a supertype of {@code targetType}, as is needed for the parameter of a function.</p>
+     *
+     * <p>The subtype must have every column of the supertype, with a compatible type, and may have others. The order of
+     * the columns does not matter, except that a wildcard column of the target matches only the column in the same
+     * position. A wildcard column of {@code valueType} has no special meaning. The multiplicities of the columns are not
+     * compared.</p>
+     *
+     * @param valueType        relation type
+     * @param targetType       relation type that valueType should be compatible with
+     * @param covariant        whether to test for compatibility covariantly or contravariantly
+     * @param processorSupport processor support
+     * @return whether valueType is compatible with targetType
+     */
+    public static boolean isCompatibleWith(RelationType<?> valueType, RelationType<?> targetType, boolean covariant, ProcessorSupport processorSupport)
+    {
+        MutableList<Column<?, ?>> valueColumns = Lists.mutable.withAll(valueType._columns());
+        MutableList<Column<?, ?>> targetColumns = Lists.mutable.withAll(targetType._columns());
+
+        // Match the wildcard columns of the target by position. Going backwards, removing a pair does not move those still to come.
+        for (int i = Math.min(valueColumns.size(), targetColumns.size()) - 1; i >= 0; i--)
         {
-            return false;
-        }
-        RelationType<?> rOne = RelationTypeCoreInstanceWrapper.toRelationType(one);
-        RelationType<?> rTwo = RelationTypeCoreInstanceWrapper.toRelationType(two);
-        boolean twoContainsWildCard = rTwo._columns().injectInto(true, (a, b) -> a && b._nameWildCard());
-        if (!twoContainsWildCard)
-        {
-            MutableSet<String> twoNames = rTwo._columns().collect(FunctionAccessor::_name).toSet();
-            if (!rOne._columns().injectInto(true, (a, b) -> a && twoNames.contains(b._name())))
+            if (targetColumns.get(i)._nameWildCard() && !isColumnTypeCompatibleWith(valueColumns.remove(i), targetColumns.remove(i), covariant, processorSupport))
             {
                 return false;
             }
         }
-        Pair<ListIterable<? extends Column<?, ?>>, ListIterable<? extends Column<?, ?>>> cols = alignColumnSets(rOne._columns(), rTwo._columns(), processorSupport);
-        return cols.getOne().zip(cols.getTwo()).injectInto(true, (a, b) -> a && org.finos.legend.pure.m3.navigation.generictype.GenericType.isGenericCompatibleWith(_Column.getColumnType(b.getOne()), _Column.getColumnType(b.getTwo()), processorSupport));
+
+        // Match the other columns by name
+        MutableList<Column<?, ?>> supertypeColumns = covariant ? targetColumns : valueColumns;
+        MutableMap<String, Column<?, ?>> subtypeColumnsByName = (covariant ? valueColumns : targetColumns).toMap(FunctionAccessor::_name, c -> c);
+        return supertypeColumns.allSatisfy(supertypeColumn ->
+        {
+            Column<?, ?> subtypeColumn = subtypeColumnsByName.get(supertypeColumn._name());
+            return (subtypeColumn != null) &&
+                    isColumnTypeCompatibleWith(covariant ? subtypeColumn : supertypeColumn, covariant ? supertypeColumn : subtypeColumn, covariant, processorSupport);
+        });
+    }
+
+    private static boolean isColumnTypeCompatibleWith(Column<?, ?> valueColumn, Column<?, ?> targetColumn, boolean covariant, ProcessorSupport processorSupport)
+    {
+        return org.finos.legend.pure.m3.navigation.generictype.GenericType.isGenericCompatibleWith(_Column.getColumnType(valueColumn), _Column.getColumnType(targetColumn), covariant, processorSupport);
     }
 
     public static boolean equalRelationType(CoreInstance one, CoreInstance two, ProcessorSupport processorSupport)

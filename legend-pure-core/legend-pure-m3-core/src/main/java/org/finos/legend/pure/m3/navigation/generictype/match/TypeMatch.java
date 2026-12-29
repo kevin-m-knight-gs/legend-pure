@@ -462,22 +462,23 @@ abstract class TypeMatch implements Comparable<TypeMatch>
         MutableList<MultiplicityMatch> columnsMultMatches = Lists.mutable.ofInitialCapacity(count);
         for (int i = 0; i < count; i++)
         {
-            CoreInstance candidateColumn = sortedCandidateSub.get(i);
-            CoreInstance signatureColumn = sortedSignatures.get(i);
+            // The signature is the supertype, so it is the target only if this is covariant
+            CoreInstance targetColumn = (covariant ? sortedSignatures : sortedCandidateSub).get(i);
+            CoreInstance valueColumn = (covariant ? sortedCandidateSub : sortedSignatures).get(i);
 
-            CoreInstance candidateColumnType = candidateColumn.getValueForMetaPropertyToOne(M3Properties.classifierGenericType).getValueForMetaPropertyToMany(M3Properties.typeArguments).get(1);
-            CoreInstance signatureColumnType = signatureColumn.getValueForMetaPropertyToOne(M3Properties.classifierGenericType).getValueForMetaPropertyToMany(M3Properties.typeArguments).get(1);
+            CoreInstance targetColumnType = targetColumn.getValueForMetaPropertyToOne(M3Properties.classifierGenericType).getValueForMetaPropertyToMany(M3Properties.typeArguments).get(1);
+            CoreInstance valueColumnType = valueColumn.getValueForMetaPropertyToOne(M3Properties.classifierGenericType).getValueForMetaPropertyToMany(M3Properties.typeArguments).get(1);
 
-            GenericTypeMatch paramTypeMatch = GenericTypeMatch.newGenericTypeMatch(signatureColumnType, candidateColumnType, covariant, valueNullMatchBehavior, targetParameterMatchBehavior, valueParameterMatchBehavior, processorSupport);
+            GenericTypeMatch paramTypeMatch = GenericTypeMatch.newGenericTypeMatch(targetColumnType, valueColumnType, covariant, valueNullMatchBehavior, targetParameterMatchBehavior, valueParameterMatchBehavior, processorSupport);
             if (paramTypeMatch == null)
             {
                 return null;
             }
             columnsTypeMatches.add(paramTypeMatch);
 
-            CoreInstance candidateMult = Instance.getValueForMetaPropertyToOneResolved(candidateColumn, M3Properties.classifierGenericType, processorSupport).getValueForMetaPropertyToMany(M3Properties.multiplicityArguments).getFirst();
-            CoreInstance signatureMult = Instance.getValueForMetaPropertyToOneResolved(signatureColumn, M3Properties.classifierGenericType, processorSupport).getValueForMetaPropertyToMany(M3Properties.multiplicityArguments).getFirst();
-            MultiplicityMatch paramMultMatch = MultiplicityMatch.newMultiplicityMatch(signatureMult, candidateMult, covariant, valueNullMatchBehavior, targetParameterMatchBehavior, valueParameterMatchBehavior);
+            CoreInstance targetMult = Instance.getValueForMetaPropertyToOneResolved(targetColumn, M3Properties.classifierGenericType, processorSupport).getValueForMetaPropertyToMany(M3Properties.multiplicityArguments).getFirst();
+            CoreInstance valueMult = Instance.getValueForMetaPropertyToOneResolved(valueColumn, M3Properties.classifierGenericType, processorSupport).getValueForMetaPropertyToMany(M3Properties.multiplicityArguments).getFirst();
+            MultiplicityMatch paramMultMatch = MultiplicityMatch.newMultiplicityMatch(targetMult, valueMult, covariant, valueNullMatchBehavior, targetParameterMatchBehavior, valueParameterMatchBehavior);
             if (paramMultMatch == null)
             {
                 return null;

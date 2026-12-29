@@ -135,6 +135,26 @@ practice.
 
 ---
 
+## Relation Types
+
+The type argument of a `Relation` is a **relation type**, which is a list of columns with their
+types, such as `(id:Integer, name:String)`. One relation type is a subtype of another if it has
+every column of the other, and the type of each of those columns is the same or more specific. It
+may have more columns, and the order does not matter:
+
+| Type | Subtype of `Relation<(id:Number)>`? |
+|---|---|
+| `Relation<(id:Integer)>` | Yes: `Integer` is a subtype of `Number` |
+| `Relation<(name:String, id:Number)>` | Yes: extra columns are allowed |
+| `Relation<(id:Any)>` | No: `Any` is not a subtype of `Number` |
+| `Relation<(name:String)>` | No: there is no `id` column |
+
+As with any other type, this is reversed for the parameters of functions. A function that takes a
+`Relation<(id:Number)>` can stand in for one that takes a `Relation<(id:Integer, name:String)>`,
+since it needs less than it will be given, but not the other way around.
+
+---
+
 ## Multiplicity Parameters in Generic Signatures
 
 Just as a type parameter `T` stands for an unknown *type*, a **multiplicity

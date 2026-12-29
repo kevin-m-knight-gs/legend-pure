@@ -22,15 +22,22 @@ import org.finos.legend.pure.m3.coreinstance.meta.pure.metamodel.function.Concre
 import org.finos.legend.pure.m3.coreinstance.meta.pure.metamodel.relation.Column;
 import org.finos.legend.pure.m3.coreinstance.meta.pure.metamodel.relation.RelationType;
 import org.finos.legend.pure.m3.coreinstance.meta.pure.metamodel.type.FunctionType;
+import org.finos.legend.pure.m3.navigation.M3Paths;
 import org.finos.legend.pure.m3.navigation.function.Function;
 import org.finos.legend.pure.m3.navigation.generictype.GenericType;
+import org.finos.legend.pure.m3.navigation.generictype.match.GenericTypeMatch;
+import org.finos.legend.pure.m3.navigation.generictype.match.ParameterMatchBehavior;
 import org.finos.legend.pure.m3.navigation.relation._RelationType;
 import org.finos.legend.pure.m3.tests.AbstractPureTestWithCoreCompiled;
+import org.finos.legend.pure.m4.coreinstance.CoreInstance;
 import org.finos.legend.pure.m4.exception.PureCompilationException;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.BeforeClass;
 import org.junit.Test;
+
+import java.util.function.BiPredicate;
+import java.util.regex.Pattern;
 
 public class TestRelationType extends AbstractPureTestWithCoreCompiled
 {
@@ -335,6 +342,163 @@ public class TestRelationType extends AbstractPureTestWithCoreCompiled
     }
 
     @Test
+    public void testNamedColumnsCovariant()
+    {
+        String target = "(a:Number, b:String)";
+        ListIterable<String> compatible = Lists.fixedSize.with("(a:Number, b:String)", "(a:Integer, b:String)", "(b:String, a:Integer)", "(a:Integer, b:String, c:Date)", "(c:Date, b:String, a:Integer)");
+        ListIterable<String> notCompatible = Lists.fixedSize.with("(a:Any, b:String)", "(a:String, b:String)", "(a:Integer, b:Integer)", "(a:Integer, c:String)", "(c:Integer, d:String)", "(a:Integer)", "(b:String)");
+        assertIsCompatibleWith(target, true, compatible, notCompatible);
+        assertMatches(target, true, compatible, notCompatible);
+    }
+
+    @Test
+    public void testNamedColumnsContravariant()
+    {
+        String target = "(a:Number, b:String)";
+        ListIterable<String> compatible = Lists.fixedSize.with("(a:Number, b:String)", "(a:Any, b:String)", "(b:String, a:Any)", "(a:Number)", "(a:Any)", "(b:String)");
+        ListIterable<String> notCompatible = Lists.fixedSize.with("(a:Integer, b:String)", "(a:String, b:String)", "(a:Number, b:Integer)", "(a:Number, c:String)", "(a:Integer)", "(c:Number)", "(a:Number, b:String, c:Date)");
+        assertIsCompatibleWith(target, false, compatible, notCompatible);
+        assertMatches(target, false, compatible, notCompatible);
+    }
+
+    @Test
+    public void testColumnMultiplicitiesInMatching()
+    {
+        assertMatches("(a:Integer[0..1])", true, Lists.fixedSize.with("(a:Integer[0..1])", "(a:Integer[1])"), Lists.fixedSize.empty());
+        assertMatches("(a:Integer[1])", true, Lists.fixedSize.with("(a:Integer[1])"), Lists.fixedSize.with("(a:Integer[0..1])"));
+        assertMatches("(a:Integer[0..1])", false, Lists.fixedSize.with("(a:Integer[0..1])"), Lists.fixedSize.with("(a:Integer[1])"));
+        assertMatches("(a:Integer[1])", false, Lists.fixedSize.with("(a:Integer[0..1])", "(a:Integer[1])"), Lists.fixedSize.empty());
+    }
+
+    @Test
+    public void testIsCompatibleWithWildcardColumn()
+    {
+        assertIsCompatibleWith(
+                "(?:Number)",
+                true,
+                Lists.fixedSize.with("(a:Number)", "(b:Integer)", "(?:Integer)", "(a:Integer, b:String)"),
+                Lists.fixedSize.with("(a:Any)", "(b:String)", "(a:String, b:Integer)"));
+        assertIsCompatibleWith(
+                "(?:Number)",
+                false,
+                Lists.fixedSize.with("(a:Number)", "(b:Any)", "(?:Any)"),
+                Lists.fixedSize.with("(a:Integer)", "(b:String)", "(a:Number, b:String)"));
+    }
+
+    @Test
+    public void testIsCompatibleWithWildcardColumnBeforeNamedColumn()
+    {
+        assertIsCompatibleWith(
+                "(?:Integer, b:String)",
+                true,
+                Lists.fixedSize.with("(a:Integer, b:String)", "(c:Integer, b:String)", "(a:Integer, c:Date, b:String)"),
+                Lists.fixedSize.with("(a:Integer)", "(a:String)", "(b:String)", "(a:String, b:String)", "(a:Integer, b:Integer)", "(a:Integer, c:String)", "(b:String, a:Integer)"));
+        assertIsCompatibleWith(
+                "(?:Integer, b:String)",
+                false,
+                Lists.fixedSize.with("(a:Integer, b:String)", "(a:Number, b:Any)", "(a:Number)"),
+                Lists.fixedSize.with("(a:String)", "(b:String)", "(a:String, b:String)", "(a:Integer, b:Integer)", "(a:Integer, c:String)", "(a:Integer, b:String, c:Date)"));
+    }
+
+    @Test
+    public void testIsCompatibleWithWildcardColumnAfterNamedColumn()
+    {
+        assertIsCompatibleWith(
+                "(b:String, ?:Integer)",
+                true,
+                Lists.fixedSize.with("(b:String, a:Integer)", "(b:String, c:Integer)", "(b:String, a:Integer, c:Date)"),
+                Lists.fixedSize.with("(a:Integer)", "(a:String)", "(b:String)", "(b:String, a:String)", "(b:Integer, a:Integer)", "(c:String, a:Integer)"));
+        assertIsCompatibleWith(
+                "(b:String, ?:Integer)",
+                false,
+                Lists.fixedSize.with("(b:String, a:Integer)", "(b:Any, a:Number)", "(b:String)"),
+                Lists.fixedSize.with("(a:Integer)", "(b:String, a:String)", "(b:Integer, a:Integer)", "(c:String, a:Integer)", "(b:String, a:Integer, c:Date)"));
+    }
+
+    @Test
+    public void testIsCompatibleWithWildcardColumnOnlyInValue()
+    {
+        assertIsCompatibleWith("(a:Integer)", true, Lists.fixedSize.empty(), Lists.fixedSize.with("(?:Integer)"));
+        assertIsCompatibleWith("(a:Integer)", false, Lists.fixedSize.empty(), Lists.fixedSize.with("(?:Integer)"));
+    }
+
+    @Test
+    public void testIsCompatibleWithEmptyRelationType()
+    {
+        // an empty relation type cannot be written in Pure, but it can result from an operation such as T-Z
+        RelationType<?> empty = _RelationType.build(Lists.fixedSize.empty(), null, processorSupport);
+        compileRelationTypes("(a:Integer)", "(?:Integer)").forEach(nonEmpty ->
+        {
+            Assert.assertTrue(_RelationType.isCompatibleWith(nonEmpty, empty, true, processorSupport));
+            Assert.assertFalse(_RelationType.isCompatibleWith(nonEmpty, empty, false, processorSupport));
+            Assert.assertFalse(_RelationType.isCompatibleWith(empty, nonEmpty, true, processorSupport));
+            Assert.assertTrue(_RelationType.isCompatibleWith(empty, nonEmpty, false, processorSupport));
+        });
+        Assert.assertTrue(_RelationType.isCompatibleWith(empty, empty, true, processorSupport));
+        Assert.assertTrue(_RelationType.isCompatibleWith(empty, empty, false, processorSupport));
+    }
+
+    @Test
+    public void testIsCompatibleWithCoreInstances()
+    {
+        ListIterable<RelationType<?>> types = compileRelationTypes("(a:Integer)", "(a:Integer, b:String)");
+        CoreInstance one = types.get(0);
+        CoreInstance two = types.get(1);
+        CoreInstance integer = runtime.getCoreInstance(M3Paths.Integer);
+
+        // covariant by default
+        Assert.assertTrue(_RelationType.isCompatibleWith(two, one, processorSupport));
+        Assert.assertFalse(_RelationType.isCompatibleWith(one, two, processorSupport));
+
+        Assert.assertTrue(_RelationType.isCompatibleWith(two, one, true, processorSupport));
+        Assert.assertFalse(_RelationType.isCompatibleWith(one, two, true, processorSupport));
+        Assert.assertFalse(_RelationType.isCompatibleWith(two, one, false, processorSupport));
+        Assert.assertTrue(_RelationType.isCompatibleWith(one, two, false, processorSupport));
+
+        // types that are not relation types
+        Assert.assertFalse(_RelationType.isCompatibleWith(one, integer, processorSupport));
+        Assert.assertFalse(_RelationType.isCompatibleWith(integer, one, processorSupport));
+        Assert.assertFalse(_RelationType.isCompatibleWith(one, integer, false, processorSupport));
+        Assert.assertFalse(_RelationType.isCompatibleWith(integer, one, false, processorSupport));
+    }
+
+    @Test
+    public void testPropertyWithRelationType()
+    {
+        assertCompiles(newInstanceWithRelationProperty("(a:Number)", "(a:Integer)"));
+        assertCompiles(newInstanceWithRelationProperty("(a:Integer)", "(b:String, a:Integer)"));
+        assertCompiles(newInstanceWithRelationProperty("(?:Integer, b:String)", "(a:Integer, b:String)"));
+
+        assertTypeError("Relation<(a:Number)> not a subtype of Relation<(a:Integer)>", newInstanceWithRelationProperty("(a:Integer)", "(a:Number)"));
+        assertTypeError("Relation<(a:Integer)> not a subtype of Relation<(a:Integer, b:String)>", newInstanceWithRelationProperty("(a:Integer, b:String)", "(a:Integer)"));
+        assertTypeError("Relation<(a:String)> not a subtype of Relation<(?:Integer, b:String)>", newInstanceWithRelationProperty("(?:Integer, b:String)", "(a:String)"));
+        assertTypeError("Relation<(a:Integer)> not a subtype of Relation<(b:String, ?:Integer)>", newInstanceWithRelationProperty("(b:String, ?:Integer)", "(a:Integer)"));
+    }
+
+    @Test
+    public void testPropertyWithFunctionOfRelation()
+    {
+        // a function that takes a relation can stand in for one that takes a more specific relation
+        assertCompiles(newInstanceWithFunctionProperty("(a:Integer)", "(a:Number)"));
+        assertCompiles(newInstanceWithFunctionProperty("(a:Integer, b:String)", "(a:Integer)"));
+
+        assertTypeError("LambdaFunction<{Relation<(a:Integer)>[1]->Integer[1]}> not a subtype of Function<{Relation<(a:Number)>[1]->Any[1]}>", newInstanceWithFunctionProperty("(a:Number)", "(a:Integer)"));
+        assertTypeError("LambdaFunction<{Relation<(a:Integer, b:String)>[1]->Integer[1]}> not a subtype of Function<{Relation<(a:Integer)>[1]->Any[1]}>", newInstanceWithFunctionProperty("(a:Integer)", "(a:Integer, b:String)"));
+    }
+
+    @Test
+    public void testArgumentWithFunctionOfRelation()
+    {
+        assertCompiles(applyToFunctionOfRelation("(a:Integer)", "(a:Number)"));
+        assertCompiles(applyToFunctionOfRelation("(a:Integer, b:String)", "(a:Integer)"));
+        assertCompiles(applyToFunctionOfRelation("(a:Integer[1])", "(a:Integer[0..1])"));
+
+        assertNoFunctionMatch(applyToFunctionOfRelation("(a:Number)", "(a:Integer)"));
+        assertNoFunctionMatch(applyToFunctionOfRelation("(a:Integer)", "(a:Integer, b:String)"));
+        assertNoFunctionMatch(applyToFunctionOfRelation("(a:Integer[0..1])", "(a:Integer[1])"));
+    }
+
+    @Test
     public void testEqualRelationType()
     {
         String type = "(a:Integer, b:String[1])";
@@ -423,6 +587,48 @@ public class TestRelationType extends AbstractPureTestWithCoreCompiled
                 "test::FakeInt has not been defined!", "fromString.pure", 5, 32, 5, 32, 5, 38, e);
     }
 
+    private static void assertIsCompatibleWith(String target, boolean covariant, ListIterable<String> compatible, ListIterable<String> notCompatible)
+    {
+        assertCompatibility(target, covariant, compatible, notCompatible, (value, targetType) -> _RelationType.isCompatibleWith(value, targetType, covariant, processorSupport));
+    }
+
+    private static void assertMatches(String target, boolean covariant, ListIterable<String> matching, ListIterable<String> notMatching)
+    {
+        assertCompatibility(target, covariant, matching, notMatching, (value, targetType) -> GenericTypeMatch.genericTypeMatches(processorSupport.type_wrapGenericType(targetType), processorSupport.type_wrapGenericType(value), covariant, ParameterMatchBehavior.MATCH_ANYTHING, ParameterMatchBehavior.MATCH_CAUTIOUSLY, processorSupport));
+    }
+
+    private static void assertCompatibility(String target, boolean covariant, ListIterable<String> compatible, ListIterable<String> notCompatible, BiPredicate<RelationType<?>, RelationType<?>> test)
+    {
+        runtime.delete("fromString.pure");
+        runtime.compile();
+        ListIterable<RelationType<?>> types = compileRelationTypes(Lists.mutable.with(target).withAll(compatible).withAll(notCompatible));
+        RelationType<?> targetType = types.get(0);
+        compatible.forEachWithIndex((value, i) ->
+                Assert.assertTrue(value + " should be compatible with " + target + ", covariant=" + covariant, test.test(types.get(i + 1), targetType)));
+        notCompatible.forEachWithIndex((value, i) ->
+                Assert.assertFalse(value + " should not be compatible with " + target + ", covariant=" + covariant, test.test(types.get(i + 1 + compatible.size()), targetType)));
+    }
+
+    private void assertCompiles(String source)
+    {
+        compileTestSource("fromString.pure", source);
+        clearRuntime();
+    }
+
+    private void assertTypeError(String expected, String source)
+    {
+        PureCompilationException e = Assert.assertThrows(PureCompilationException.class, () -> compileTestSource("fromString.pure", source));
+        assertPureException(PureCompilationException.class, "Type Error: " + expected, e);
+        clearRuntime();
+    }
+
+    private void assertNoFunctionMatch(String source)
+    {
+        PureCompilationException e = Assert.assertThrows(PureCompilationException.class, () -> compileTestSource("fromString.pure", source));
+        assertPureException(PureCompilationException.class, Pattern.compile("The system can't find a match for the function: test::apply\\(.*", Pattern.DOTALL), e);
+        clearRuntime();
+    }
+
     private static boolean canConcatenate(RelationType<?> one, RelationType<?> two)
     {
         return _RelationType.canConcatenate(processorSupport.type_wrapGenericType(one), processorSupport.type_wrapGenericType(two), processorSupport);
@@ -450,5 +656,41 @@ public class TestRelationType extends AbstractPureTestWithCoreCompiled
             FunctionType functionType = (FunctionType) Function.computeFunctionType(runtime.getFunction("func" + i + "__Relation_$0_1$_"), processorSupport);
             return (RelationType<?>) functionType._returnType()._typeArguments().getFirst()._rawType();
         });
+    }
+
+    private static String newInstanceWithRelationProperty(String propertyRelationType, String valueRelationType)
+    {
+        return "Class test::A\n" +
+                "{\n" +
+                "  rel : meta::pure::metamodel::relation::Relation<" + propertyRelationType + ">[1];\n" +
+                "}\n" +
+                "function test::testFn(x:meta::pure::metamodel::relation::Relation<" + valueRelationType + ">[1]):test::A[1]\n" +
+                "{\n" +
+                "  ^test::A(rel = $x)\n" +
+                "}\n";
+    }
+
+    private static String newInstanceWithFunctionProperty(String propertyRelationType, String valueRelationType)
+    {
+        return "Class test::A\n" +
+                "{\n" +
+                "  func : Function<{meta::pure::metamodel::relation::Relation<" + propertyRelationType + ">[1]->Any[1]}>[1];\n" +
+                "}\n" +
+                "function test::testFn():test::A[1]\n" +
+                "{\n" +
+                "  ^test::A(func = {x:meta::pure::metamodel::relation::Relation<" + valueRelationType + ">[1] | 1})\n" +
+                "}\n";
+    }
+
+    private static String applyToFunctionOfRelation(String parameterRelationType, String argumentRelationType)
+    {
+        return "function test::apply(func:Function<{meta::pure::metamodel::relation::Relation<" + parameterRelationType + ">[1]->Any[1]}>[1]):Any[1]\n" +
+                "{\n" +
+                "  $func\n" +
+                "}\n" +
+                "function test::testFn():Any[1]\n" +
+                "{\n" +
+                "  test::apply({x:meta::pure::metamodel::relation::Relation<" + argumentRelationType + ">[1] | 1})\n" +
+                "}\n";
     }
 }

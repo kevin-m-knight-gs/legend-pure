@@ -198,7 +198,8 @@ public class Support
                     CoreInstance typeParameter = typeParameters.get(i);
                     boolean isCovariant = TypeParameter.isCovariant(typeParameter);
                     String typeParameterName = PrimitiveUtilities.getStringValue(typeParameter.getValueForMetaPropertyToOne(M3Properties.name));
-                    if (!GenericType.isGenericCompatibleWith(typeArguments.get(i), homogenizedTypeArgs.getArgumentByParameterName(typeParameterName), isCovariant, processorSupport))
+                    // This is contravariant, which reverses the variance of the type parameter
+                    if (!GenericType.isGenericCompatibleWith(typeArguments.get(i), homogenizedTypeArgs.getArgumentByParameterName(typeParameterName), !isCovariant, processorSupport))
                     {
                         return false;
                     }

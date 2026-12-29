@@ -451,7 +451,10 @@ public class GenericType
 
         if (_RelationType.isRelationType(rawType, processorSupport))
         {
-            return _RelationType.isCompatibleWith(rawType, otherRawType, processorSupport);
+            // rawType is the target if this is contravariant
+            return covariant ?
+                    _RelationType.isCompatibleWith(rawType, otherRawType, true, processorSupport) :
+                    _RelationType.isCompatibleWith(otherRawType, rawType, false, processorSupport);
         }
 
         CoreInstance functionClass = processorSupport.package_getByUserPath(M3Paths.Function);

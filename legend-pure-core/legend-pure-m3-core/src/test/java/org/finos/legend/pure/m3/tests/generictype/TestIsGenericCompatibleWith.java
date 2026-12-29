@@ -165,6 +165,60 @@ public class TestIsGenericCompatibleWith extends AbstractPureTestWithCoreCompile
         Assert.assertTrue(GenericType.isGenericCompatibleWith(lfnGenericType, fnGenericType, processorSupport));
     }
 
+    @Test
+    public void testVarianceOfTypeArguments()
+    {
+        compileTestSource("fromString.pure", "Class Source<T>\n" +
+                "{\n" +
+                "}\n" +
+                "Class Sink<-T>\n" +
+                "{\n" +
+                "}\n" +
+                "Class IntegerSource extends Source<Integer>\n" +
+                "{\n" +
+                "}\n" +
+                "Class TestClass\n" +
+                "{\n" +
+                "  sourceInteger : Source<Integer>[1];\n" +
+                "  sourceNumber : Source<Number>[1];\n" +
+                "  integerSource : IntegerSource[1];\n" +
+                "  sinkInteger : Sink<Integer>[1];\n" +
+                "  sinkNumber : Sink<Number>[1];\n" +
+                "  ofSourceInteger : Function<{Source<Integer>[1]->Any[1]}>[1];\n" +
+                "  ofSourceNumber : Function<{Source<Number>[1]->Any[1]}>[1];\n" +
+                "  ofIntegerSource : Function<{IntegerSource[1]->Any[1]}>[1];\n" +
+                "  ofSinkInteger : Function<{Sink<Integer>[1]->Any[1]}>[1];\n" +
+                "  ofSinkNumber : Function<{Sink<Number>[1]->Any[1]}>[1];\n" +
+                "  ofSourceSinkInteger : Function<{Source<Sink<Integer>>[1]->Any[1]}>[1];\n" +
+                "  ofSourceSinkNumber : Function<{Source<Sink<Number>>[1]->Any[1]}>[1];\n" +
+                "}\n");
+
+        assertSubtype("sourceInteger", "sourceNumber");
+        assertSubtype("integerSource", "sourceNumber");
+        assertSubtype("sinkNumber", "sinkInteger");
+
+        // A parameter reverses the variance
+        assertSubtype("ofSourceNumber", "ofSourceInteger");
+        assertSubtype("ofSourceNumber", "ofIntegerSource");
+        assertSubtype("ofSinkInteger", "ofSinkNumber");
+        assertSubtype("ofSourceSinkInteger", "ofSourceSinkNumber");
+    }
+
+    private void assertSubtype(String subtypeProperty, String supertypeProperty)
+    {
+        CoreInstance subtype = getTestClassPropertyType(subtypeProperty);
+        CoreInstance supertype = getTestClassPropertyType(supertypeProperty);
+        String message = GenericType.print(subtype, processorSupport) + " / " + GenericType.print(supertype, processorSupport);
+        Assert.assertTrue(message, GenericType.isGenericCompatibleWith(subtype, supertype, processorSupport));
+        Assert.assertFalse(message, GenericType.isGenericCompatibleWith(supertype, subtype, processorSupport));
+    }
+
+    private CoreInstance getTestClassPropertyType(String propertyName)
+    {
+        CoreInstance property = processorSupport.class_getSimplePropertiesByName(runtime.getCoreInstance("TestClass")).get(propertyName);
+        return Instance.getValueForMetaPropertyToOneResolved(processorSupport.function_getFunctionType(property), M3Properties.returnType, processorSupport);
+    }
+
     // Make sure we can model a Set of Function having any time of parameters (the type check should work)
 
 }
