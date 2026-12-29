@@ -19,7 +19,8 @@ specification has it. Phase 1's tools were merged the same day ([#1423]). Phase 
 ([#1429]), except for the name checks that wait for decision 7, were merged on 2026-12-27. Phase 2's determinism
 check found three compiler bugs, which were fixed outside this plan: the fixes for two were merged the same day
 ([#1430]), and the fix for the third on 2026-12-29 ([#1431]). Phase 3 also began on 2026-12-27, with the text encoding
-in Java, which was merged on 2026-12-29 ([#1432]).
+in Java, which was merged on 2026-12-29 ([#1432]). The same day, decision 8, on where the corpus lives, was made, and
+the corpus's synthetic cases were written.
 
 ## Goal
 
@@ -1033,14 +1034,17 @@ What the check has not covered:
 
 ### Phase 3: conformance corpus, first version
 
-- **Content:** platform or a slice of it, one DSL module, relational, and synthetic edge cases:
+- **Content:** synthetic edge cases, which are checked in, and real modules, which are in the released zip alone
+  ([decision 8](#9-decisions-to-make)). The real modules are legend-pure's own: platform, the DSL modules, and
+  relational. The synthetic cases have:
   - non-ASCII and supplementary characters in strings and names,
   - names long enough to trigger file-name hashing,
   - big integers, decimals, with and without exponents, and every date type, but no number whose name is extremely
     long, since how to name those may change (section 5),
   - empty and large collections,
-  - string indexes large enough to need 1-, 2-, 3-, and 4-byte IDs,
-  - large node counts.
+  - string indexes large enough to need 1- and 2-byte IDs, but not 3 or 4, which take 65,449 strings and
+    16,777,129. The specification's test vectors (its section 13) cover those,
+  - elements with more instances than one byte can count.
 - **Versions:** the default versions for every case, and for a few cases, element V1 and metadata V1 and V2 as well.
   Earlier releases wrote those by default, so readers must still read them.
 - **Each case provides:**
@@ -1050,7 +1054,8 @@ What the check has not covered:
   - their content digests.
 - **Packaging:** a versioned zip, published as a Maven artifact (for example `legend-pure-pelt-conformance`) and
   downloadable for non-Maven CI. Versions follow legend-pure releases, since the Java compiler's output changes
-  between releases.
+  between releases. It has the synthetic cases and the real modules, whose files come from the build that releases
+  them, 12 to 13 MB in all.
 - **Licensing:** the corpus redistributes Pure sources and the files compiled from them, so it is licensed under
   Apache 2.0. The zip carries its own LICENSE and NOTICE, since it travels without the POM. It contains only
   Apache-licensed sources; proprietary models never enter it, even when Phase 4 measures them.
@@ -1081,9 +1086,21 @@ What the check has not covered:
   of those in 122 legend-engine jars at 5.6.1-SNAPSHOT, Java and the Python reader and writer of Phase 0 wrote the
   same text, and Java read each text back as the same content. In about 84,000 random changes to such texts, the
   reader never corrected one in silence (verified).
-- **What is left:** the synthetic edge cases, the code that runs the corpus, which can use the round-trip checks of
-  Phase 2, and the expected files, which waited for the last compiler fix ([#1431]), since it could change them.
-  Packaging needs decision 8.
+- **The synthetic cases,** the code that runs them, and their expected files are written, but not yet merged. There are
+  nine cases, `pelt-corpus` in `legend-pure-m3-core`'s test resources, with 288 forms. One of them has no sources, and
+  holds what no source compiles to. Each case has its sources, its files in a zip for each pair of versions (some of
+  the paths are too long for a checkout on Windows), the text of every form, and the content digest of each element.
+  `TestPeltCorpus` runs the three tests above and compiles the sources, on Java 8, 11, 17, 21, and 25 on Windows so
+  far. `PeltCorpusUpdater` writes the expected files again after a change that is meant.
+- **The corpus checked against Python.** The Python reader and writer of Phase 0 agree with all 368 files, compression
+  included, and with every text and digest.
+- **Left out of the synthetic cases,** since the strings document's decisions on coordinates may change their
+  positions: sources with unescaped supplementary characters, a byte order mark, or lines that end in CR alone. They
+  can be added once those decisions are made.
+- **Found:** the specification lets the year of a date be any `i32`, but legend-pure's readers reject a year outside
+  -999,999,999 to 999,999,999, the range of Java's `Year`. Which of the two should change is not decided.
+- **What is left:** the packaging, with the real modules, the LICENSE, and the NOTICE; and a Java test of the
+  specification's vectors for 3- and 4-byte string IDs, which no Java test uses yet.
 
 ### Phase 4: measurements, encoder prototype, and decision gate
 
@@ -1143,8 +1160,8 @@ The gate chose Option 1, with the level-7-like setting, on 2026-11-20.
 
 **Status (2026-12-10):** begun on 2026-12-09, ahead of the roadmap's order, since the encoder and the switch wait
 for no earlier phase, and both were merged on 2026-12-10 ([#1413]). The first release after 5.116.0 is the first
-that writes with the encoder, and from that release on, the encoder is frozen. The corpus's files,
-`write(dump) == file`, and the canonicality check wait for Phases 1 to 3.
+that writes with the encoder, and from that release on, the encoder is frozen. The corpus's files and
+`write(dump) == file` come with Phase 3's synthetic cases, and the canonicality check is left.
 
 - **The encoder** is `CanonicalDeflater`, with the level-7-like setting alone and no settings to choose. It lives
   with the PELT serialization code, in `legend-pure-m3-core`'s `org.finos.legend.pure.m3.serialization.compiler`,
@@ -1283,7 +1300,18 @@ critical path for the invariant.
    fixes this for later readers. Earlier readers would then reject each renamed module when they load its
    manifest. Until this is decided, the specification says that writers need not reject either kind of name, as
    legend-pure does not (its section 8.2), so the error would come with a change to it.
-8. **Where the corpus lives,** and its size budget.
+8. **Where the corpus lives,** and its size budget: decided on 2026-12-29. Only the synthetic cases are checked in, in
+   `legend-pure-m3-core`'s test resources, and they may take at most 10 MB, and 1 MB compressed. The first version
+   takes 4.3 MB, and 0.3 MB compressed. They can move to a Maven module of their own once the zip is published. The
+   zip of each release adds the real modules, and has no limit yet. The price is that legend-pure's own tests compare
+   no real module with fixed files: the real modules' files come from the build that releases them, so they test other
+   implementations. The round-trip tests of Phase 2 cover part of that. The alternatives, with sizes from legend-pure's
+   nine modules at 5.116.1-SNAPSHOT:
+   - **Also check in the content digests of the real modules' elements,** about 0.3 MB. They would show any change in
+     an element's content, but would have to be written again whenever Pure sources or the compiler change, as they did
+     in 36 of the 181 commits from July to December 2026.
+   - **Also check in the real modules' files,** 5.2 MB, with about 210 MB of text. Each time they were written again,
+     that would add up to 5 MB to the repository's history, and the text besides. The whole history takes 29 MB today.
 9. **Which non-Java language comes first.**
 10. **The digest encoding:** decided on 2026-12-14: a small encoding defined on the serializable form, as the
     specification has it. The alternative was an existing payload, such as element V1's with its string index

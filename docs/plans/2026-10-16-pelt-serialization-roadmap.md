@@ -149,16 +149,16 @@ Byte identity's first three phases are done as well, except for part of Phase 2:
 
 1. **Now, in parallel:**
    - byte identity's Phase 3, the conformance corpus, begun with the text encoding in Java, which was merged on
-     2026-12-29 ([#1432]). Its synthetic edge cases, the code that runs the corpus, and the expected files, which
-     waited for the last compiler fix, can follow;
+     2026-12-29 ([#1432]). Its synthetic cases and the code that runs them are written, but not yet merged. Its
+     packaging can follow, since decision 8, on where the corpus lives and its size budget, was made the same day:
+     the synthetic cases are checked in, and the zip of each release adds the real modules;
    - the versions plan's Phase 2, which adds to the specification;
    - the fixes for the bugs in the reference ID parser that the first review of that draft found, which reject no
      ID that a writer wrote (byte identity's Phase 0), one per bug;
    - the strings document's remaining hazard fixes (its section 8), one per bug, beginning with two checks that
      keep legend-pure's fixes from being undone: the build rule against default-charset calls (its item 1), and
      test runs under another charset and another locale (its item 8); and its scans of existing models.
-2. **Next:** the last of byte identity's Phase 3, the corpus's packaging, once decision 8, on where the corpus
-   lives and its size budget, is made. Also the name checks left from its Phase 2, once its decision 7 is made.
+2. **Next:** the name checks left from byte identity's Phase 2, once its decision 7 is made.
 3. **Then:** the consistency checks, with Phases 1 and 2 in one release, once byte identity's Phase 3 and the
    versions plan's Phase 2 are done.
    Meanwhile, the rest of byte identity's Phase 5, which adopted the canonical encoder: its corpus files and its

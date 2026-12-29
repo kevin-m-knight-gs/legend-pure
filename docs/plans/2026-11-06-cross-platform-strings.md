@@ -732,7 +732,8 @@ For the recommended combination. Items marked *now* are the hazards of section 8
   the coordinate rules of section 4.
 - **Corpus** (its Phase 3): supplementary characters in strings, in quoted column names, and before tokens on the
   same line; U+E000 to U+FFFF beside supplementary characters, for order; and sources with CRLF, CR only, and a
-  BOM.
+  BOM. Its first cases, written on 2026-12-29, have all but unescaped supplementary characters, CR only, and a BOM,
+  which wait for decisions 3 to 5, since those may change positions.
 - **Now:** add the build rule and the continuous integration run that keep the default-charset and default-locale
   fixes from being undone (section 8's items 1 and 8). The fixes are done ([#1403], [#1404], and [#1405]).
 - **One home for the rules:** m4's tools package, for example an extension of `TextTools`, holding code point
