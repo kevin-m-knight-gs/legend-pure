@@ -153,15 +153,18 @@ Byte identity's first four phases are done as well, except for parts of Phases 2
   ([#1431]). The name checks remain, and wait for its decision 7.
 - **Phase 3,** the conformance corpus. The text encoding in Java was merged on 2026-12-29 ([#1432]), and the synthetic
   cases, with the code that runs them, on 2026-12-30 ([#1435]). By its decision 8, made on 2026-12-29, only those are
-  checked in, and the zip of each release adds the real modules. The packaging remains, and one test.
+  checked in, and the zip of each release adds the real modules. The packaging and the one test that remained are
+  written, but not yet merged.
 
 1. **Now, in parallel:**
    - the versions plan's Phase 2, which adds to the specification, and is all that the consistency checks still wait
      for. It is written, but not yet merged. That plan's decisions 5 and 8, which it writes down, were made on
      2026-12-30: a back-reference file uses its target's reference ID version, and of the rules for reference IDs, only
      R5 and R6 bind every later version;
-   - the rest of byte identity's Phase 3: the corpus's packaging, and a Java test of the specification's vectors for
-     3- and 4-byte string IDs;
+   - the rest of byte identity's Phase 3: the corpus's packaging, and a Java test of the specification's vectors for 3-
+     and 4-byte string IDs. Both are written, but not yet merged;
+   - the fix for builds of `legend-pure-m3-core` that are not clean, which write too few of platform's back references
+     ([determinism findings](2026-10-15-pelt-byte-identity.md#determinism-findings));
    - the strings document's remaining hazard fixes (its section 8), one per bug, beginning with two checks that
      keep legend-pure's fixes from being undone: the build rule against default-charset calls (its item 1), and
      test runs under another charset and another locale (its item 8); and its scans of existing models.

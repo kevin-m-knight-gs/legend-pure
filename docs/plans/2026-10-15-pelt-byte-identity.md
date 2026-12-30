@@ -20,9 +20,9 @@ specification has it. Phase 1's tools were merged the same day ([#1423]). Phase 
 check found three compiler bugs, which were fixed outside this plan: the fixes for two were merged the same day
 ([#1430]), and the fix for the third on 2026-12-29 ([#1431]). Phase 3 also began on 2026-12-27, with the text encoding
 in Java, which was merged on 2026-12-29 ([#1432]). The same day, decision 8, on where the corpus lives, was made. The
-corpus's synthetic cases were merged on 2026-12-30 ([#1435]), so its packaging and one test are left of Phase 3. The
-fixes for the bugs in the reference ID parser were merged the same day ([#1434]), along with quoted property names in
-reference IDs, which the specification allows since [#1433].
+corpus's synthetic cases were merged on 2026-12-30 ([#1435]), and what was left of Phase 3, its packaging and one test,
+was written the same day, and is not yet merged. The fixes for the bugs in the reference ID parser were merged the same
+day ([#1434]), along with quoted property names in reference IDs, which the specification allows since [#1433].
 
 ## Goal
 
@@ -1038,6 +1038,17 @@ inferred types and needed testing with legend-engine. It was merged on 2026-12-2
 succeeded. The other two, which are alike, shared one, which was merged on 2026-12-27 ([#1430]). A build of
 legend-engine's 18 modules on JDK 17 with the code of both gives the same files as the experimental fix.
 
+**Builds that are not clean** (found on 2026-12-30, not yet fixed). When `legend-pure-m3-core` is built again without
+`clean`, platform's back references come out wrong. `PureCompilerBinaryGenerator` loads each module that has a manifest
+on the class path, and compiles the rest. In such a build, the module it is asked to write is itself on the class path,
+in the output of the build before. So it loads that module, and does so without most back references, since a module
+that is only depended on does not need them. It then writes a back reference index with 26 elements where there should
+be 637, and those elements' back reference files with only their properties from associations. The other files stay as
+they were, but readers do not look for a file that the index leaves out. For the same reason, such a build does not pick
+up changes to platform's sources. Releases are not affected, since they are built clean: in 24 legend-pure releases from
+5.85.0 to 5.116.0, the index names every file. In 2 of 19 local snapshot builds, it did not. The fix is to compile the
+modules that are to be written, even when they could be loaded.
+
 What the check has not covered:
 
 - **legend-pure's modules on macOS,** and with JDK 17 and 21 on Linux. The round-trip tests run on macOS and Windows in
@@ -1067,10 +1078,9 @@ What the check has not covered:
   - the compiled files,
   - their serializable forms, in the text encoding (Phase 0),
   - their content digests.
-- **Packaging:** a versioned zip, published as a Maven artifact (for example `legend-pure-pelt-conformance`) and
-  downloadable for non-Maven CI. Versions follow legend-pure releases, since the Java compiler's output changes
-  between releases. It has the synthetic cases and the real modules, whose files come from the build that releases
-  them, 12 to 13 MB in all.
+- **Packaging:** a versioned zip, published as the Maven artifact `legend-pure-pelt-conformance` and downloadable for
+  non-Maven CI. Versions follow legend-pure releases, since the Java compiler's output changes between releases. It has
+  the synthetic cases and the real modules, whose files come from the build that releases them, 12 to 13 MB in all.
 - **Licensing:** the corpus redistributes Pure sources and the files compiled from them, so it is licensed under
   Apache 2.0. The zip carries its own LICENSE and NOTICE, since it travels without the POM. It contains only
   Apache-licensed sources; proprietary models never enter it, even when Phase 4 measures them.
@@ -1092,7 +1102,8 @@ What the check has not covered:
   test.
 
 **Status (2026-12-30):** begun on 2026-12-27. The text encoding in Java was merged on 2026-12-29 ([#1432]), and the
-synthetic cases on 2026-12-30 ([#1435]).
+synthetic cases on 2026-12-30 ([#1435]). The rest is written, but not yet merged, on two branches:
+`serialization/string_id_vectors` and `serialization/pelt_conformance_zip`.
 
 - **`PeltTextWriter` and `PeltTextReader`** write and read the content of every kind of PELT file as the text that
   the specification's section 11 defines. The reader accepts any JSON layout and any order of keys, and rejects
@@ -1120,8 +1131,19 @@ synthetic cases on 2026-12-30 ([#1435]).
   change, and was merged on 2026-12-30. With it, the specification also requires dates and times that exist. It let the
   month, day, hour, minute, and second each be from 0 to 127, while legend-pure's readers have always rejected a date
   such as February 30 and a time such as 24:00.
-- **What is left:** the packaging, with the real modules, the LICENSE, and the NOTICE; and a Java test of the
-  specification's vectors for 3- and 4-byte string IDs, which no Java test uses yet.
+- **The packaging** is a Maven module without code of its own, `legend-pure-pelt-conformance`. Its zip has the synthetic
+  cases, a case for each of the nine real modules, the specification, the LICENSE, the NOTICE, and a README.
+  `PeltCorpusModuleWriter`, beside `PeltCorpusUpdater`, writes the real modules' cases from their jars, in the format of
+  the synthetic ones, and fails the build if the text of a file does not give the same file. Every build makes the zip,
+  so that what breaks it shows before a release. That adds about 10 seconds. The zip takes 12.1 MB, and 221 MB unpacked,
+  nearly all of it the text of platform.
+- **The zip checked against Python.** The Python reader and writer agree with all 3,501 files of the real modules,
+  compression included, and with every text and digest. The files and sources are those of the modules' jars.
+- **3- and 4-byte string IDs.** `TestStringIndexerV3` now has the specification's vectors for 65,449, 16,777,128, and
+  16,777,129 strings, and passes. The last needs a heap of about 2 GB, so it is skipped when the largest heap allowed is
+  under 3 GB.
+- **Found:** a build that is not clean writes too few of platform's back references. See
+  [Determinism findings](#determinism-findings).
 
 ### Phase 4: measurements, encoder prototype, and decision gate
 
