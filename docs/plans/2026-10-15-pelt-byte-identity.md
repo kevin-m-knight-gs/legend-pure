@@ -1038,16 +1038,23 @@ inferred types and needed testing with legend-engine. It was merged on 2026-12-2
 succeeded. The other two, which are alike, shared one, which was merged on 2026-12-27 ([#1430]). A build of
 legend-engine's 18 modules on JDK 17 with the code of both gives the same files as the experimental fix.
 
-**Builds that are not clean** (found on 2026-12-30, not yet fixed). When `legend-pure-m3-core` is built again without
-`clean`, platform's back references come out wrong. `PureCompilerBinaryGenerator` loads each module that has a manifest
-on the class path, and compiles the rest. In such a build, the module it is asked to write is itself on the class path,
-in the output of the build before. So it loads that module, and does so without most back references, since a module
-that is only depended on does not need them. It then writes a back reference index with 26 elements where there should
-be 637, and those elements' back reference files with only their properties from associations. The other files stay as
-they were, but readers do not look for a file that the index leaves out. For the same reason, such a build does not pick
-up changes to platform's sources. Releases are not affected, since they are built clean: in 24 legend-pure releases from
-5.85.0 to 5.116.0, the index names every file. In 2 of 19 local snapshot builds, it did not. The fix is to compile the
-modules that are to be written, even when they could be loaded.
+**Builds that are not clean** (found on 2026-12-30). When a module is built again without `clean`, its back references
+come out wrong. `PureCompilerBinaryGenerator` loads each module that has a manifest on the class path, and compiles the
+rest. In such a build, the module it is asked to write is itself on the class path, in the output of the build before.
+So it loads that module, and does so without most back references, since a module that is only depended on does not need
+them. Then it writes a back reference index without the elements that lost all of theirs, and the back reference files
+of the others with only their properties from associations. Platform's index then has 26 elements where there should be
+637. The other files stay as they were, but readers do not look for a file that the index leaves out. For the same
+reason, such a build does not pick up changes to the module's Pure sources. Releases are not affected, since they are
+built clean: in 24 legend-pure releases from 5.85.0 to 5.116.0, platform's index names every file. In 2 of 19 local
+snapshot builds, it did not.
+
+The fix is written, but not yet merged, on the branch `compiler/non_clean_build`: the modules to write are always
+compiled, and so are those that depend on them, even when they could be loaded. With it, a second build of
+`legend-pure-m3-core` without `clean` gives the same files as the first, and so do second builds of the path, mapping,
+and relational modules. For those three, the step that makes the PAR files had to be skipped: it fails in a build
+without `clean`, since it finds the module in the earlier output as well as in the sources. That is a separate problem,
+and is not fixed.
 
 What the check has not covered:
 
@@ -1142,7 +1149,7 @@ synthetic cases on 2026-12-30 ([#1435]). The rest is written, but not yet merged
 - **3- and 4-byte string IDs.** `TestStringIndexerV3` now has the specification's vectors for 65,449, 16,777,128, and
   16,777,129 strings, and passes. The last needs a heap of about 2 GB, so it is skipped when the largest heap allowed is
   under 3 GB.
-- **Found:** a build that is not clean writes too few of platform's back references. See
+- **Found:** a build that is not clean writes too few of a module's back references. See
   [Determinism findings](#determinism-findings).
 
 ### Phase 4: measurements, encoder prototype, and decision gate

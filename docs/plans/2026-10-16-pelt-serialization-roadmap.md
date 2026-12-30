@@ -163,8 +163,8 @@ Byte identity's first four phases are done as well, except for parts of Phases 2
      R5 and R6 bind every later version;
    - the rest of byte identity's Phase 3: the corpus's packaging, and a Java test of the specification's vectors for 3-
      and 4-byte string IDs. Both are written, but not yet merged;
-   - the fix for builds of `legend-pure-m3-core` that are not clean, which write too few of platform's back references
-     ([determinism findings](2026-10-15-pelt-byte-identity.md#determinism-findings));
+   - the fix for builds that are not clean, which write too few of a module's back references
+     ([determinism findings](2026-10-15-pelt-byte-identity.md#determinism-findings)). It is written, but not yet merged;
    - the strings document's remaining hazard fixes (its section 8), one per bug, beginning with two checks that
      keep legend-pure's fixes from being undone: the build rule against default-charset calls (its item 1), and
      test runs under another charset and another locale (its item 8); and its scans of existing models.
