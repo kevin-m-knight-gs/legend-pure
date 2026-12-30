@@ -115,7 +115,7 @@ that they break:
   ([#1421]).
 - Reference usages that tie on owner, property name, and offset sort by their source information ([#1420]), which
   changes none of the files scanned, and the M3 parser rejects quoted property names in classes and associations
-  ([#1422]), which the syntax of reference IDs does not allow.
+  ([#1422]), which the syntax of reference IDs did not allow then. Item 1 below changes that.
 
 One of byte identity's Phase 2 items is done too, also ahead of this order ([#1414]): path provider V1 names its
 files with a copy of the file-name hash of its own, so file names no longer depend on the version of Eclipse
@@ -154,7 +154,8 @@ Byte identity's first three phases are done as well, except for part of Phase 2:
      the synthetic cases are checked in, and the zip of each release adds the real modules;
    - the versions plan's Phase 2, which adds to the specification;
    - the fixes for the bugs in the reference ID parser that the first review of that draft found, which reject no
-     ID that a writer wrote (byte identity's Phase 0), one per bug. They are written, but not yet merged;
+     ID that a writer wrote (byte identity's Phase 0), one per bug. They are written, but not yet merged, along with
+     quoted property names in graph paths and in reference IDs of version 1;
    - the strings document's remaining hazard fixes (its section 8), one per bug, beginning with two checks that
      keep legend-pure's fixes from being undone: the build rule against default-charset calls (its item 1), and
      test runs under another charset and another locale (its item 8); and its scans of existing models.

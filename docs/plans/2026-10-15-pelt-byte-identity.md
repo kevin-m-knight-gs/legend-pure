@@ -832,7 +832,7 @@ are recorded here.
     scan, writers reject them.
   - **Property names that the syntax of reference IDs does not allow** could be declared. Since [#1422], after its
     scan, the M3 parser rejects a quoted property name, or `::`, where a class or an association declares a
-    property.
+    property. The syntax is to allow them, quoted (below).
   - **Source types of back reference properties** were left out of the string index. [#1417] added them, and
     changed no file.
   - **Compression** was the JDK's zlib. [#1413] replaced it with the canonical encoder (Phase 5), which changed
@@ -872,6 +872,17 @@ are recorded here.
   the same text again. Literals are read as before. The fixed parser agrees with a pattern written from the syntax on
   25.6 million short paths, and reads 1,961,291 reference IDs, from 154 legend-pure and legend-engine jars, back
   unchanged (verified).
+
+  **Quoted property names (2026-12-29):** the same branch makes these work, also not yet merged. The parser accepted
+  `.'x y'` before, but kept the quotes in the name, so the ID never resolved, and the generator wrote the name without
+  quotes. Both now follow a change to the specification's section 9.1, also written but not merged: a property name
+  that is not made only of ASCII letters, ASCII digits, `_`, and `$` is quoted, and escaped as keys are. Pure cannot
+  declare such a name since [#1422], but it may again, and legend-engine's own grammar still can. This stays
+  version 1. No existing ID changes, and earlier readers fail to resolve the new IDs, as they did the unquoted ones.
+  A version 2 would instead change the ID of every instance that is not a packageable element, by the versions
+  plan's rule R4, and earlier readers could not load the module at all. Only names on the way to an instance matter
+  here: a property's own ID has its name as a key, as in `a::B.properties['x y']`, which earlier readers resolve
+  (verified in 5.116.0).
 
 ### Phase 1: serializable-form tooling (F0)
 
