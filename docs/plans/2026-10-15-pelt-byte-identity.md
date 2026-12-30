@@ -269,8 +269,8 @@ digests records which definition produced them, as the consistency checks' diges
 holds its own. Within one reference ID version, IDs are fixed names: the same ID always names the same instance of
 the same content, so comparing IDs as strings is exact, and the comparisons and digests above do so. Across
 versions, IDs do not compare as strings. Serializable forms written with different reference ID versions are never
-equal, since `SerializableConcreteElement.equals` compares the version, and every ID other than a packageable
-element's path differs. Comparisons that cross reference ID versions go by what the IDs name:
+equal, since `SerializableConcreteElement.equals` compares the version, and any ID other than a packageable
+element's path can differ. Comparisons that cross reference ID versions go by what the IDs name:
 
 - **A graph and a file:** generate the form with the file's reference ID version.
 - **Two builds:** load one, and write it again, or generate its forms, with the other's version. Then compare as
@@ -279,8 +279,9 @@ element's path differs. Comparisons that cross reference ID versions go by what 
   instance's own ID must resolve back to that instance, and is then set aside. Each external reference compares by
   its target element and the target's index in that element's serializable form. This relies on two rules in the
   [versions plan](2026-10-16-pelt-path-provider-and-reference-id-versions.md#2-rules): a resolver needs only the
-  target element's serializable form (R3), and an ID names its target element by itself (R6). Internal indexes are
-  names too, given by F3's ordering rules, so this assumes that both sides follow the same release's rules.
+  target element's serializable form (R3), and an ID names its target element by itself (R6). R6 holds in every version.
+  R3 holds in version 1, but need not in a later one, whose IDs could then need more than that form. Internal indexes
+  are names too, given by F3's ordering rules, so this assumes that both sides follow the same release's rules.
 
 Nothing needs the last kind yet. The versions plan tests its first new reference ID version with the second kind
 (its Phase 3).
@@ -844,7 +845,7 @@ while it was a draft, so they are recorded here.
   The draft also had an item on the Java classes for Float, Decimal, and Integer values, which needs no fix since
   decision 11 was revised (section 5). The specification's section 12 keeps what a reader of earlier files needs
   from this list.
-- **The reference ID parser.** `GraphPath.parse`, which reads reference IDs (`ReferenceIdResolverV1.java:55`),
+- **The reference ID parser.** `GraphPath.parse`, which reads reference IDs (in `ReferenceIdResolverV1`),
   accepts more than the syntax, as the specification allows (its section 9.3). Some of that is by design and stays:
   whitespace and `.p[name='k']`, which its tests pin, `::` for the root package (`GraphPath.java:1085`), quotes around
   property names that need none, and names outside ASCII. The rest were bugs, side effects of how it found a key and
@@ -873,8 +874,9 @@ while it was a draft, so they are recorded here.
   `$` is quoted, and escaped as keys are. Pure cannot declare such a name since [#1422], but it may again, and
   legend-engine's own grammar still can. This stays version 1. No existing ID changes, and earlier readers fail to
   resolve the new IDs, as they did the unquoted ones.
-  A version 2 would instead change the ID of every instance that is not a packageable element, by the versions
-  plan's rule R4, and earlier readers could not load the module at all. Only names on the way to an instance matter
+  A version 2 would instead have changed the ID of every instance that is not a packageable element, by the versions
+  plan's rule R4, which was then meant to bind every version, and earlier readers could not load a module that has it at
+  all. Only names on the way to an instance matter
   here: a property's own ID has its name as a key, as in `a::B.properties['x y']`, which earlier readers resolve
   (verified in 5.116.0).
 

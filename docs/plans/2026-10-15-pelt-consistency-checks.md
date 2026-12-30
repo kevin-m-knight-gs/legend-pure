@@ -224,8 +224,8 @@ property with a default exactly like one without.
 **Built from:**
 
 - each external reference in the serializable forms of the module's elements, reduced to the element it points
-  into, as the resolver for the module's reference ID version reports it (R6 in the
-  [versions plan](2026-10-16-pelt-path-provider-and-reference-id-versions.md#2-rules)), since parsing the ID as a
+  into, as the resolver for the module's reference ID version reports it (`ReferenceIdResolver.getElementPath`, by R6 in
+  the [versions plan](2026-10-16-pelt-path-provider-and-reference-id-versions.md#2-rules)), since parsing the ID as a
   `GraphPath` works only for V1;
 - each target element in `ModuleBackReferenceMetadata`;
 - filtered to elements in other modules, and recorded with each element's ECD and its module at build time.

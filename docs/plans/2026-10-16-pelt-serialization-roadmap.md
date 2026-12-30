@@ -33,9 +33,8 @@ how they depend on each other, the rules they share, and the order to do them in
   metadata is, with the canonical encoder that byte identity's Phase 5 adopted ([#1413]). They also depend on the
   versions plan's Phase 2 (below).
 - **The versions plan:** Phase 1, now done, depended on nothing. Phase 2 adds to byte identity's specification, which
-  was merged on 2026-12-27 ([#1428]), so it waits only for two of that plan's own decisions, 5 and 8. Phase 3 needs one
-  new metadata version. It needed two until 2026-12-22, when byte identity retired its F2, under which every compressed
-  format also had a version without compression.
+  was merged on 2026-12-27 ([#1428]). Phase 3 needs one new metadata version. It needed two until 2026-12-22, when byte
+  identity retired its F2, under which every compressed format also had a version without compression.
 - **The strings document depends on none of the plans, and they wait for it only in text.** It agrees with byte
   identity's decisions 6 and 7, and decision 7 now covers Windows device names as it recommends. Its decision 10,
   made on 2026-11-20, makes path segments outside ASCII a build-time error in path provider V1. Byte identity's
@@ -158,7 +157,9 @@ Byte identity's first four phases are done as well, except for parts of Phases 2
 
 1. **Now, in parallel:**
    - the versions plan's Phase 2, which adds to the specification, and is all that the consistency checks still wait
-     for. That plan's decisions 5 and 8 come first, since it writes down what they settle;
+     for. It is written, but not yet merged. That plan's decisions 5 and 8, which it writes down, were made on
+     2026-12-30: a back-reference file uses its target's reference ID version, and of the rules for reference IDs, only
+     R5 and R6 bind every later version;
    - the rest of byte identity's Phase 3: the corpus's packaging, and a Java test of the specification's vectors for
      3- and 4-byte string IDs;
    - the strings document's remaining hazard fixes (its section 8), one per bug, beginning with two checks that

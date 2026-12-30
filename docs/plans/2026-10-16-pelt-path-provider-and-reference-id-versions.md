@@ -3,8 +3,9 @@
 Status: proposal, 2026-10-16, revised 2026-12-30. This plan merges two earlier ones, on path provider versions
 (2026-10-15) and on reference ID versions (2026-10-16), which shared their mechanism. Phase 1 is done: its four
 fixes are merged ([#1371], [#1372], [#1373], and [#1398]). Phase 2 adds to the PELT specification, which
-was merged on 2026-12-27 ([#1428]), so it can be done now, once [decisions 5 and 8](#11-decisions-to-make) are made.
-Phase 3 waits until a second version of either extension is wanted.
+was merged on 2026-12-27 ([#1428]). [Decisions 5 and 8](#11-decisions-to-make), which it needed, were made on
+2026-12-30, and it was written the same day, but is not yet merged. Phase 3 waits until a second version of either
+extension is wanted.
 Related: [byte-identical PELT files](2026-10-15-pelt-byte-identity.md),
 [PELT consistency checks](2026-10-15-pelt-consistency-checks.md), and the
 [roadmap](2026-10-16-pelt-serialization-roadmap.md) for how the plans fit together.
@@ -35,8 +36,7 @@ position, since a positional ID can resolve to a different instance without erro
 changes, or IDs that are simpler for a second compiler to generate. So the plan is phased:
 
 - **Phase 1** fixes what is wrong whatever happens. It is done: all four of its fixes are merged.
-- **Phase 2** writes the rules that every later version must keep into the PELT specification. It needs only the
-  specification, and decisions 5 and 8.
+- **Phase 2** writes the rules that every later version must keep into the PELT specification.
 - **Phase 3** records versions and honors them. It ships with the first new version of either extension.
 
 Waiting costs no compatibility. Earlier readers already reject a manifest written with a metadata version they do
@@ -46,7 +46,7 @@ Phase 3's reading side ahead of a new version would only improve that error mess
 Two facts about reference IDs shape the design:
 
 - **Resolution walks the graph.** The V1 resolver parses an ID as a graph path and follows it from the named
-  element (`ReferenceIdResolverV1.java:55` and `:64`). So whether an ID resolves depends only on having the right
+  element (`ReferenceIdResolverV1.resolveReference`). So whether an ID resolves depends only on having the right
   resolver, not on which version wrote the target element's file.
 - **Back references match IDs as strings.** An element's instances are given their back references by looking up
   each instance's stored ID among the keys of the back-reference files (`AbstractLazyConcreteElement.java:122` and
@@ -153,22 +153,32 @@ were written with V1.
 
 ### Reference IDs
 
+R1 and R2 bind every reader, and R5 and R6 every version. R3 and R4 are true of version 1, but do not bind later
+versions: each later version decides whether to keep them ([decision 8](#11-decisions-to-make)).
+
 - **R1. Resolve an ID with the version recorded with it.** Never with the default, and never with the version of
   some other file.
 - **R2. Compare IDs as strings only within one version.** Where IDs from one module are matched with IDs from
   another, both sides use the same version.
 - **R3. Resolution walks the target element.** A resolver computes its answer from the element an ID points into,
   never from IDs stored in files, and that element's serializable form, without back references from other
-  elements, is all it needs. Then an ID of any version resolves against elements written with any version, and IDs
-  can be resolved from files without a compiled graph (see the byte-identity plan's
+  elements, is all it needs. Then the version's IDs resolve against elements written with any version, and can be
+  resolved from files without a compiled graph (see the byte-identity plan's
   [F0](2026-10-15-pelt-byte-identity.md#f0-the-serializable-form)). V1 already works this way: its IDs never leave
   their element or follow back-reference properties, and each step of a V1 ID (a to-one property, or a to-many
-  property by index or by string key) can be followed in a serializable form. Every later version must work this
-  way too.
-- **R4. No ID means different things in different versions.** Each version rejects every other version's IDs,
-  except those of packageable elements, which every version accepts and resolves to the same element (R5). So any
-  two versions' syntaxes share only those IDs, and a misrouted ID fails as invalid instead of resolving to another
-  instance, as G3 requires.
+  property by index or by string key) can be followed in a serializable form. A later version that works another way
+  has to say how two things resolve that rely on this rule: references from its modules to elements written with other
+  versions, and the values of back-reference files in its version ([section 5](#5-matching-back-references)).
+- **R4. No ID means different things in different versions.** A version that keeps this rule rejects every other
+  version's IDs, except those of packageable elements (R5). So a misrouted ID fails as invalid instead of resolving to
+  another instance.
+  - **What keeping it costs:** a later version could not extend an earlier one and keep its IDs. It would have to
+    change the ID of every instance that is not a packageable element.
+  - **What dropping it costs:** the rule is a second line of defense for G3. Without it, only R1 and the checks of
+    [section 7](#7-reading) keep a misrouted ID from resolving to the wrong instance without an error, so they must
+    cover every way that an ID reaches a resolver.
+  - **A middle way,** which a later version can weigh: an ID that is valid in two versions names the same instance in
+    both. That allows a version that extends an earlier one, and still keeps an ID from resolving to a wrong instance.
 - **R5. A packageable element's ID is its path, in every version.** V1 already does this
   (`ReferenceIdGenerator.java:171`). Element roots, including virtual packages, then match across versions, and so
   do generated-code lookups of classes and other types.
@@ -337,8 +347,10 @@ A module's reference ID version is the version of its element files and its exte
 uses one provider for all of them. Back-reference files follow their targets instead
 ([section 5](#5-matching-back-references)).
 
-A lowest-version rule would rarely help here: under R4 and R5, a later version gives different IDs to every
-instance except packageable elements.
+A lowest-version rule would not help with a version that keeps R4, since it gives different IDs to every instance
+except packageable elements. It could help with one that extends an earlier version and gives the same IDs wherever the
+earlier one can: a module would record the earlier version unless it needs the later one, as for the path provider.
+That is for such a version to settle.
 
 ## 5. Matching back references
 
@@ -354,8 +366,8 @@ and initializing E needs its back references.
 M writes its back-reference file for E entirely in E's version: keys and values.
 
 - **No format change.** A back-reference file already records one version.
-- **The values still resolve.** They name instances in M's elements, which were written with M's version, but
-  under R3 any version's IDs resolve against any element.
+- **The values still resolve,** as long as E's version keeps R3, as V1 does. They name instances in M's elements,
+  which were written with M's version, but then E's version resolves its IDs against any element.
 - **The writer needs E's version.** For a module loaded from binaries, it comes from that module's manifest
   ([section 8](#8-writing)). For a module compiled in the same run, it is the writer's own version.
 - **The writer needs E's provider,** which it has: a `ReferenceIdExtension` supplies both a provider and a
@@ -369,8 +381,9 @@ M writes its back-reference file for E entirely in E's version: keys and values.
 
 ### Two versions per back-reference file
 
-Keys in E's version, values in M's. It needs a new metadata version for back-reference files, and under R3 it
-gains nothing over using the target's version.
+Keys in E's version, values in M's. It needs a new metadata version for back-reference files, and it gains nothing
+over using the target's version while E's version keeps R3. For a version that does not, it is the way to go: the
+values, in M's version, resolve against M's elements whatever E's version is.
 
 ### One version for a whole dependency closure
 
@@ -387,8 +400,10 @@ target's version does not.
 
 ### Recommendation
 
-**A back-reference file uses its target's version.** The loader also checks that every back-reference file for E
-records E's version, and rejects a mismatch with an error naming both modules (G3).
+**A back-reference file uses its target's version** (decided on 2026-12-30, decision 5). The specification has this as
+a rule of metadata versions 1 to 3, which record one version per file, so a later metadata version can still hold two.
+The loader also checks that every back-reference file for E records E's version, and rejects a mismatch with an error
+naming both modules (G3).
 
 **When that check runs.** The back-reference index holds only element paths (`ModuleBackReferenceIndex`), so the
 check runs when an element's back-reference files are read, as the element loads. That is later than G4 asks of
@@ -408,8 +423,8 @@ IDs in generated code carry no version.
 `IdBuilder` keeps using V1 for good, and every `Metadata` implementation resolves generated-code IDs with V1.
 
 - No change to generated code, or to the runtime calls it makes, which legend-engine's generated code also uses.
-- Generated code from every release keeps working. Under R3 and R5, V1 IDs resolve against elements written with
-  any version.
+- Generated code from every release keeps working. V1 keeps R3, so its IDs resolve against elements written with any
+  version.
 - V1 must stay available for good, which existing binaries require anyway.
 - Whatever a later version improves does not reach compiled-mode lookups.
 
@@ -420,13 +435,13 @@ changes the contract between generated code and the runtime.
 
 ### Rely on self-describing IDs
 
-Under R4, a resolver that dispatches on syntax could serve generated code from any version. This depends on R4
-holding for every version.
+If every version kept R4, a resolver that dispatches on syntax could serve generated code from any version. But R4 does
+not bind later versions (decision 8), so an ID does not show its version.
 
 ### Recommendation
 
 **Freeze generated code at V1.** `MetadataPelt` already resolves generated-code IDs with V1 explicitly ([#1372]).
-R4 keeps self-describing IDs open, if a later version ever has to reach generated code.
+If a later version ever has to reach generated code, that code can record the version.
 
 ## 7. Reading
 
@@ -507,32 +522,41 @@ Output does not change.
 
 ### Phase 2: rules for every later version
 
-This needs the PELT specification, from the byte-identity plan's Phase 0, which was merged on 2026-12-27 ([#1428]). It
-also writes down what two of the [decisions](#11-decisions-to-make) settle, so those come first: which version a
-back-reference file uses (decision 5), and whether R3 to R6 bind every later version (decision 8).
+This adds to the PELT specification, from the byte-identity plan's Phase 0, which was merged on 2026-12-27 ([#1428]).
+It writes down what two of the [decisions](#11-decisions-to-make) settle: which version a back-reference file uses
+(decision 5), and which rules bind every later version (decision 8).
 
-- The specification states the frozen manifest location ([section 2](#2-rules)), and R3 to R6. That widens its
-  scope, which today takes in reference ID version 1's syntax only and leaves what IDs name to a later revision:
-  its section 1, the reference ID row of its table of versions, and its section 5.1 change to match, and its
-  section 8 gains a subsection on the frozen manifest location.
-- It states which reference ID version each kind of file uses: the module's own version for element files and
-  external-reference metadata, and for back-reference files, the target's version, or the writing module's own
-  version when the target is a virtual package.
-- `ReferenceIdResolver` gains a method that returns the path of the element an ID points into (R6). V1 and the
-  test-only version implement it, with tests, and the consistency checks use it to reduce external references to
-  elements.
-- Each new reference ID version comes with tests showing that it and every other version reject each other's
-  non-root IDs, that it accepts the same root IDs, names the element of each of its IDs (R6), and resolves against
-  elements written with every other version. `TestPrefixedReferenceIdExtension` checks the first two for the test
-  version and V1: rejection in both directions (`TestPrefixedReferenceIdExtension.java:74` and `:75`), and root
-  IDs (`:65` to `:67`).
+- The specification states the frozen manifest location (its section 8.3), and what the IDs of version 1 name, which
+  is how version 1 keeps R3 (its section 9.4). Until then, it had only their syntax.
+- For every version, it states R5 and R6, and with R1 and R2, that an ID goes with the version recorded for it (its
+  section 9.5). It says outright that nothing else is common to all versions, and that one string can be an ID of
+  different instances in two of them.
+- It states which reference ID version each kind of file uses, in metadata versions 1 to 3: the module's own version for
+  element files and external-reference metadata, and for back-reference files, the target's version, or the writing
+  module's own version when the target is a virtual package.
+- `ReferenceIdResolver` gains a method, `getElementPath`, that returns the path of the element an ID points into (R6).
+  V1 and the test-only version implement it, with tests, and the consistency checks use it to reduce external
+  references to elements.
+- `AbstractReferenceIdExtensionTest`, which the tests of each version extend, checks R5 and R6 for every instance that
+  has an ID. A version that keeps R3 or R4 comes with tests of that too. For the test-only version and V1,
+  `TestPrefixedReferenceIdExtension` checks that each rejects the other's IDs, except for those of packageable
+  elements. A version that does not keep R3 says how its IDs resolve across versions, and comes with tests of that.
 
 Output does not change.
+
+**Status (2026-12-30):** written, on the branch `serialization/version_rules`, but not yet merged. What the
+specification says of version 1's IDs was checked against files alone, with the Python reader of the byte-identity
+plan's Phase 0. Every ID in a quarter of the element files of 151 jars from legend-pure and legend-engine, 1,399,525 of
+them, begins with its element's path, and leads to its own instance in the element's form (verified). In legend-pure's
+own jars, so does every ID that one element's file has for an instance of another (verified).
 
 ### Phase 3: record versions, and honor them
 
 This starts when a new version of either extension is wanted, and ships with that version, or before it.
 
+- A new reference ID version says whether it keeps R3 and R4 ([section 2](#2-rules)). If it does not keep R3, it brings
+  what its IDs need to resolve across versions, such as back-reference files that hold two versions
+  ([section 5](#5-matching-back-references)). The rest of this phase is for a version that keeps R3.
 - `ModuleManifest` gains the list of version records. A new metadata version carries it, and comes with its
   specification, the records' addition to the manifest's serializable form, and conformance-corpus entries, as the
   byte-identity plan requires of every new version. Metadata V1 to V3 refuse to write a manifest with records.
@@ -613,7 +637,7 @@ Exit: a new version of either extension can ship.
 - **A V1 module that depends on a V2 module** has V2 back-reference files for that module's elements. A reader that
   lacks reference ID V2 rejects the V2 module at its manifest, before it needs those files.
 - **External-reference files** keep the version of their module's element files. Anything that reads them later
-  must compare their IDs with others by resolving them (R3), not as strings (R2).
+  must compare their IDs with those of other versions by resolving them, not as strings (R2).
 - **Phase 1's API changes.** Two new `FileSerializer.serializeElement` overloads take only a reference ID
   version, and `ModuleMetadataGenerator.getReferenceIdVersion` is public ([#1373]). A new interface,
   `BackReferencesByVersion`, groups back references by version ([#1398]). `ElementBuilder.buildVirtualPackage`, the
@@ -621,10 +645,10 @@ Exit: a new version of either extension can ship.
   the `collectBackReferences` helper that those call take it in place of a `BackReferenceProvider` or a list of back
   references. Only `Package` has virtual instances, so only legend-pure's own build generates those classes.
   legend-engine uses none of them.
-- **Phase 2's API change.** `ReferenceIdResolver` gains a method that returns the path of an ID's element (R6).
-  Its default reads the path from a V1 ID: under R5, that is right for every version's root IDs, and under R4, it
-  fails on another version's other IDs rather than misreading them. legend-engine neither implements nor uses the
-  interface.
+- **Phase 2's API change.** `ReferenceIdResolver` gains a method, `getElementPath`, that returns the path of an ID's
+  element (R6). It has no default. One that read the path from a V1 ID could misread the IDs of a version that does not
+  keep R4, and R6 asks every version for its own answer. legend-engine and legend-sdlc neither implement nor use the
+  interface, and an implementation compiled before the change keeps working until something calls the new method.
 - **Phase 3's API changes are additive:** the list of version records on `ModuleManifest`, module-scoped methods on
   `FileDeserializer`, and per-target versions on `ModuleBackReferenceMetadata`, with its module-level version kept
   as the default. Phase 3 also deprecates `FilePathProvider`'s manifest methods that take a version
@@ -642,12 +666,16 @@ Exit: a new version of either extension can ship.
 4. **New metadata versions:** settled on 2026-12-22: one, which compresses as V3 does
    ([section 3](#3-recording-versions-in-the-manifest)). Until then there were to be two, the other without
    compression, because the byte-identity plan's F2, now retired, required it.
-5. **Back-reference files:** in their target's version (recommended), with two versions per file, or with one
-   version per dependency closure.
+5. **Back-reference files:** decided on 2026-12-30: in their target's version. The alternatives were two versions per
+   file, and one version per dependency closure. For a target whose version does not keep R3, two versions per file
+   would be needed after all ([section 5](#5-matching-back-references)).
 6. **When the back-reference check runs:** as elements load, with the consistency checks finding version skew
    before then (recommended), or when modules load, with each target's version in the back-reference index.
-7. **Generated code:** frozen at V1 (recommended), with the version recorded, or relying on self-describing IDs.
-8. **R3 to R6:** binding on every later version (recommended), or decided version by version.
+7. **Generated code:** frozen at V1 (recommended), or with the version recorded. Relying on self-describing IDs was a
+   third option until decision 8, since they need R4 in every version.
+8. **R3 to R6:** decided on 2026-12-30: R5 and R6 bind every later version. R3 and R4 do not, and are decided version by
+   version ([section 2](#2-rules)). Binding all four was recommended. But R3 fixes how the IDs of every later version
+   resolve, and R4 keeps every later version from extending an earlier one.
 9. **When Phase 3 ships:** with the first new version (recommended), or ahead of it.
 10. **When a new version of either extension is adopted:** as soon as it is loaded, since the newest loaded version
     is the default, as for every extensible serializer today; or only where a writer chooses it, until a later
