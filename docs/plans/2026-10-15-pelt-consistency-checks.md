@@ -1,11 +1,12 @@
 # Plan: PELT consistency checks
 
-Status: proposal, 2026-10-15, revised 2026-12-29.
-Prerequisites: [byte-identical PELT files](2026-10-15-pelt-byte-identity.md), through its Phase 3, whose
-conformance corpus this plan's Phase 1 adds to; and
-[path provider and reference ID versions](2026-10-16-pelt-path-provider-and-reference-id-versions.md), through its
-Phase 2, which adds the R6 that reduces each external reference to its element. This plan starts after both. It also
-needed the compiler fixes that the byte-identity plan's Phase 2 called for, which are merged ([#1430], [#1431]).
+Status: proposal, 2026-10-15, revised 2026-12-30.
+Prerequisite: [path provider and reference ID versions](2026-10-16-pelt-path-provider-and-reference-id-versions.md),
+through its Phase 2, which adds the R6 that reduces each external reference to its element. This plan starts after it.
+It also needed [byte-identical PELT files](2026-10-15-pelt-byte-identity.md) through its Phase 3, whose conformance
+corpus this plan's Phase 1 adds to, and the compiler fixes that the byte-identity plan's Phase 2 called for. All of that
+is merged ([#1435], [#1430], and [#1431]). What is left of those phases, the corpus's packaging and the checks of names
+that differ only in case or are Windows device names, this plan does not need.
 Related: the [roadmap](2026-10-16-pelt-serialization-roadmap.md), for how the plans fit together.
 
 ## Goal
@@ -500,3 +501,4 @@ digest-version scenario.
 [#1413]: https://github.com/finos/legend-pure/pull/1413
 [#1430]: https://github.com/finos/legend-pure/pull/1430
 [#1431]: https://github.com/finos/legend-pure/pull/1431
+[#1435]: https://github.com/finos/legend-pure/pull/1435

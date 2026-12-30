@@ -1,6 +1,6 @@
 # PELT serialization plans: roadmap
 
-Status: 2026-10-16, last updated 2026-12-29.
+Status: 2026-10-16, last updated 2026-12-30.
 
 Three plans change PELT serialization. A fourth document sets out options for handling strings across platforms
 and languages: some of its decisions become rules in the byte-identity specification, and the rest reach beyond
@@ -10,7 +10,7 @@ how they depend on each other, the rules they share, and the order to do them in
 | Plan | What it does | When |
 |---|---|---|
 | [Byte-identical PELT files](2026-10-15-pelt-byte-identity.md) | Defines a serializable form of each element, makes every PELT file a function of its content alone, and specifies the format | Now |
-| [PELT consistency checks](2026-10-15-pelt-consistency-checks.md) | Finds, before any element loads, modules built against other versions of their dependencies | After the byte-identity plan's Phase 3 and the versions plan's Phase 2 |
+| [PELT consistency checks](2026-10-15-pelt-consistency-checks.md) | Finds, before any element loads, modules built against other versions of their dependencies | After the versions plan's Phase 2 |
 | [More than one path provider or reference ID version](2026-10-16-pelt-path-provider-and-reference-id-versions.md) (the versions plan) | Lets modules written with different versions of either extension load together | Phase 1 done; Phase 2 now; Phase 3 when a new version is wanted |
 | [Strings across platforms and languages](2026-11-06-cross-platform-strings.md) (the strings document) | Sets out options for the string value, source coordinates, the language's string functions, and the format's string rules, and lists hazards to fix whatever is chosen | Hazard fixes now; format decisions with the byte-identity plan's Phase 0, coordinate decisions before its Phase 6, and language decisions separately |
 
@@ -22,8 +22,9 @@ how they depend on each other, the rules they share, and the order to do them in
 - **The consistency checks depend on byte identity through its Phase 3:** the specification, including the
   serializable form and its digest encoding (Phase 0), the serializable-form tooling (Phase 1), the generator,
   the encoders that take serializable forms, canonical uncompressed payloads, and the check of the compiler's
-  determinism (Phase 2), and the conformance corpus, which their file joins (Phase 3). They also depend on the
-  compiler fixes that the determinism check called for, which were made apart from byte identity and are merged
+  determinism (Phase 2), and the conformance corpus, which their file joins (Phase 3). All of that is merged, and
+  they do not need the rest of Phase 3, mostly the corpus's packaging. They also depend on the compiler fixes that
+  the determinism check called for, which were made apart from byte identity and are merged
   ([#1430], [#1431]). Without them, a dependency rebuilt from unchanged sources could get different ECDs, which
   fails the referenced-element check of every module that refers to an element whose ECD changed, and two
   compilations of `core_relational` did differ ([measurements, section
@@ -32,9 +33,9 @@ how they depend on each other, the rules they share, and the order to do them in
   metadata is, with the canonical encoder that byte identity's Phase 5 adopted ([#1413]). They also depend on the
   versions plan's Phase 2 (below).
 - **The versions plan:** Phase 1, now done, depended on nothing. Phase 2 adds to byte identity's specification, which
-  was merged on 2026-12-27 ([#1428]), so it waits for nothing. Phase 3 needs one new metadata version. It needed two
-  until 2026-12-22, when byte identity retired its F2, under which every compressed format also had a version without
-  compression.
+  was merged on 2026-12-27 ([#1428]), so it waits only for two of that plan's own decisions, 5 and 8. Phase 3 needs one
+  new metadata version. It needed two until 2026-12-22, when byte identity retired its F2, under which every compressed
+  format also had a version without compression.
 - **The strings document depends on none of the plans, and they wait for it only in text.** It agrees with byte
   identity's decisions 6 and 7, and decision 7 now covers Windows device names as it recommends. Its decision 10,
   made on 2026-11-20, makes path segments outside ASCII a build-time error in path provider V1. Byte identity's
@@ -115,7 +116,13 @@ that they break:
   ([#1421]).
 - Reference usages that tie on owner, property name, and offset sort by their source information ([#1420]), which
   changes none of the files scanned, and the M3 parser rejects quoted property names in classes and associations
-  ([#1422]), which the syntax of reference IDs did not allow then. Item 1 below changes that.
+  ([#1422]), which the syntax of reference IDs did not allow then. It has allowed them, quoted, since [#1433].
+
+The bugs in the reference ID parser that the first review of that draft found are fixed too, as byte identity's Phase 0
+records ([#1434], merged on 2026-12-30). The fixes reject no ID that a writer wrote. The same pull request made quoted
+property names work in graph paths and in reference IDs of version 1, by the change that [#1433] made to the
+specification. [#1433] also narrowed the specification's ranges of dates and times to those that legend-pure can hold.
+No file changed.
 
 One of byte identity's Phase 2 items is done too, also ahead of this order ([#1414]): path provider V1 names its
 files with a copy of the file-name hash of its own, so file names no longer depend on the version of Eclipse
@@ -127,10 +134,9 @@ The rule for Decimal names that byte identity's decision 14 needs is done too, w
 graph to hold the value its name writes, so that files read back with nothing lost, and a Decimal with a negative
 scale, such as `1e3d`, did not. Such a Decimal is now named with an exponent, `1E3`, which element version 1 writes
 with an added encoding that earlier readers reject. The specification has the encoding, as the shared rule 3 asks,
-and byte identity's Phase 3 adds its corpus entry. No model checked had such a Decimal before the tests that came
-with that change.
+and so does the corpus ([#1435]). No model checked had such a Decimal before the tests that came with that change.
 
-Byte identity's first three phases are done as well, except for part of Phase 2:
+Byte identity's first four phases are done as well, except for parts of Phases 2 and 3:
 
 - **Phase 0,** the [specification](../reference/pelt-format.md) of the serializable form and the encoding, merged on
   2026-12-27 ([#1428]). It has the strings document's decisions on the format, made on 2026-11-20: well-formed UTF-8
@@ -146,25 +152,24 @@ Byte identity's first three phases are done as well, except for part of Phase 2:
   ([determinism findings](2026-10-15-pelt-byte-identity.md#determinism-findings)). The fixes for two were merged on
   2026-12-27 ([#1430]), and the fix for the third, which also made the compiler infer a wrong type, on 2026-12-29
   ([#1431]). The name checks remain, and wait for its decision 7.
+- **Phase 3,** the conformance corpus. The text encoding in Java was merged on 2026-12-29 ([#1432]), and the synthetic
+  cases, with the code that runs them, on 2026-12-30 ([#1435]). By its decision 8, made on 2026-12-29, only those are
+  checked in, and the zip of each release adds the real modules. The packaging remains, and one test.
 
 1. **Now, in parallel:**
-   - byte identity's Phase 3, the conformance corpus, begun with the text encoding in Java, which was merged on
-     2026-12-29 ([#1432]). Its synthetic cases and the code that runs them are written, but not yet merged. Its
-     packaging can follow, since decision 8, on where the corpus lives and its size budget, was made the same day:
-     the synthetic cases are checked in, and the zip of each release adds the real modules;
-   - the versions plan's Phase 2, which adds to the specification;
-   - the fixes for the bugs in the reference ID parser that the first review of that draft found, which reject no
-     ID that a writer wrote (byte identity's Phase 0), one per bug. They are written, but not yet merged, along with
-     quoted property names in graph paths and in reference IDs of version 1;
+   - the versions plan's Phase 2, which adds to the specification, and is all that the consistency checks still wait
+     for. That plan's decisions 5 and 8 come first, since it writes down what they settle;
+   - the rest of byte identity's Phase 3: the corpus's packaging, and a Java test of the specification's vectors for
+     3- and 4-byte string IDs;
    - the strings document's remaining hazard fixes (its section 8), one per bug, beginning with two checks that
      keep legend-pure's fixes from being undone: the build rule against default-charset calls (its item 1), and
      test runs under another charset and another locale (its item 8); and its scans of existing models.
 2. **Next:** the name checks left from byte identity's Phase 2, once its decision 7 is made.
-3. **Then:** the consistency checks, with Phases 1 and 2 in one release, once byte identity's Phase 3 and the
-   versions plan's Phase 2 are done.
-   Meanwhile, the rest of byte identity's Phase 5, which adopted the canonical encoder: its corpus files and its
-   canonicality check, which wait for byte identity's Phase 3. Its encoder, which the specification now specifies,
-   and the switch of the compressing extensions to it were merged on 2026-12-10 ([#1413]).
+3. **Then:** the consistency checks, with Phases 1 and 2 in one release, once the versions plan's Phase 2 is done.
+   Meanwhile, the rest of byte identity's Phase 5, which adopted the canonical encoder: a tool that checks whether any
+   given file is canonical, as the tests do for the files that they compile. It waits for nothing. The encoder, which
+   the specification now specifies, and the switch of the compressing extensions to it were merged on 2026-12-10
+   ([#1413]), and the corpus's compressed files on 2026-12-30 ([#1435]).
 4. **When wanted:** byte identity's Phase 6, rules for compilers and a second implementation, with the non-Java
    work, once the strings document's decisions on coordinates (its decisions 3 to 5) are made; the versions plan's
    Phase 3, with the first new version of either extension; and a remedy for extremely long Float and Decimal
@@ -200,3 +205,6 @@ Byte identity's first three phases are done as well, except for part of Phase 2:
 [#1430]: https://github.com/finos/legend-pure/pull/1430
 [#1431]: https://github.com/finos/legend-pure/pull/1431
 [#1432]: https://github.com/finos/legend-pure/pull/1432
+[#1433]: https://github.com/finos/legend-pure/pull/1433
+[#1434]: https://github.com/finos/legend-pure/pull/1434
+[#1435]: https://github.com/finos/legend-pure/pull/1435

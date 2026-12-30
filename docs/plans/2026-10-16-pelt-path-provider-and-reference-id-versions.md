@@ -1,10 +1,10 @@
 # Plan: more than one path provider or reference ID version
 
-Status: proposal, 2026-10-16, revised 2026-12-28. This plan merges two earlier ones, on path provider versions
+Status: proposal, 2026-10-16, revised 2026-12-30. This plan merges two earlier ones, on path provider versions
 (2026-10-15) and on reference ID versions (2026-10-16), which shared their mechanism. Phase 1 is done: its four
 fixes are merged ([#1371], [#1372], [#1373], and [#1398]). Phase 2 adds to the PELT specification, which
-was merged on 2026-12-27 ([#1428]), so it can be done now. Phase 3 waits until a second version of either extension is
-wanted.
+was merged on 2026-12-27 ([#1428]), so it can be done now, once [decisions 5 and 8](#11-decisions-to-make) are made.
+Phase 3 waits until a second version of either extension is wanted.
 Related: [byte-identical PELT files](2026-10-15-pelt-byte-identity.md),
 [PELT consistency checks](2026-10-15-pelt-consistency-checks.md), and the
 [roadmap](2026-10-16-pelt-serialization-roadmap.md) for how the plans fit together.
@@ -36,7 +36,7 @@ changes, or IDs that are simpler for a second compiler to generate. So the plan 
 
 - **Phase 1** fixes what is wrong whatever happens. It is done: all four of its fixes are merged.
 - **Phase 2** writes the rules that every later version must keep into the PELT specification. It needs only the
-  specification.
+  specification, and decisions 5 and 8.
 - **Phase 3** records versions and honors them. It ships with the first new version of either extension.
 
 Waiting costs no compatibility. Earlier readers already reject a manifest written with a metadata version they do
@@ -507,8 +507,9 @@ Output does not change.
 
 ### Phase 2: rules for every later version
 
-This needs the PELT specification, from the byte-identity plan's Phase 0, and nothing else. That was merged on
-2026-12-27 ([#1428]).
+This needs the PELT specification, from the byte-identity plan's Phase 0, which was merged on 2026-12-27 ([#1428]). It
+also writes down what two of the [decisions](#11-decisions-to-make) settle, so those come first: which version a
+back-reference file uses (decision 5), and whether R3 to R6 bind every later version (decision 8).
 
 - The specification states the frozen manifest location ([section 2](#2-rules)), and R3 to R6. That widens its
   scope, which today takes in reference ID version 1's syntax only and leaves what IDs name to a later revision:

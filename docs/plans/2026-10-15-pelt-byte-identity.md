@@ -19,8 +19,10 @@ specification has it. Phase 1's tools were merged the same day ([#1423]). Phase 
 ([#1429]), except for the name checks that wait for decision 7, were merged on 2026-12-27. Phase 2's determinism
 check found three compiler bugs, which were fixed outside this plan: the fixes for two were merged the same day
 ([#1430]), and the fix for the third on 2026-12-29 ([#1431]). Phase 3 also began on 2026-12-27, with the text encoding
-in Java, which was merged on 2026-12-29 ([#1432]). The same day, decision 8, on where the corpus lives, was made, and
-the corpus's synthetic cases were written.
+in Java, which was merged on 2026-12-29 ([#1432]). The same day, decision 8, on where the corpus lives, was made. The
+corpus's synthetic cases were merged on 2026-12-30 ([#1435]), so its packaging and one test are left of Phase 3. The
+fixes for the bugs in the reference ID parser were merged the same day ([#1434]), along with quoted property names in
+reference IDs, which the specification allows since [#1433].
 
 ## Goal
 
@@ -791,9 +793,10 @@ Exit: someone can write a decoder, an encoder, and the content digest from the d
 ([#1428]). It was drafted on 2026-11-20, and was then revised after each review, decision, and fix. It has the strings
 document's decisions 1 (for serialization), 9, and 10, and this plan's decisions 6, 10, 11, 13, and 14, and its
 section 14 is Phase 5's canonical deflate encoder. It describes the files that legend-pure writes from the first
-release after 5.116.0, and its section 12 says how the files of earlier releases can differ. It stands on its own and
-cites no plan, since the plans may never be merged. It no longer lists the bugs found while it was a draft, so they
-are recorded here.
+release after 5.116.0, and its section 12 says how the files of earlier releases can differ. [#1433], merged on
+2026-12-30, narrowed its ranges of dates and times (Phase 3), and allowed quoted property names in reference IDs
+(below). It stands on its own and cites no plan, since the plans may never be merged. It no longer lists the bugs found
+while it was a draft, so they are recorded here.
 
 - **Checked against the files.** A reader and writer written in Python from the draft alone decoded every element
   and module metadata file of the 5.112.1 platform and pure jars and of 142 legend-engine jars at 5.3.1-SNAPSHOT,
@@ -832,7 +835,7 @@ are recorded here.
     scan, writers reject them.
   - **Property names that the syntax of reference IDs does not allow** could be declared. Since [#1422], after its
     scan, the M3 parser rejects a quoted property name, or `::`, where a class or an association declares a
-    property. The syntax is to allow them, quoted (below).
+    property. The syntax has allowed such names, quoted, since [#1433] (below).
   - **Source types of back reference properties** were left out of the string index. [#1417] added them, and
     changed no file.
   - **Compression** was the JDK's zlib. [#1413] replaced it with the canonical encoder (Phase 5), which changed
@@ -842,43 +845,34 @@ are recorded here.
   decision 11 was revised (section 5). The specification's section 12 keeps what a reader of earlier files needs
   from this list.
 - **The reference ID parser.** `GraphPath.parse`, which reads reference IDs (`ReferenceIdResolverV1.java:55`),
-  accepts more than the syntax, as the specification allows (its section 9.3). Some of that is by design and can
-  stay: whitespace and `.p[name='k']`, which its tests pin (`TestGraphPath.java:818` to `:868`), `::` for the root
-  package (`GraphPath.java:1074`), quoted property names, and names outside ASCII. The rest are bugs, side effects
-  of how it finds a key and reads an index or an escape, through which a malformed ID reads as another instead of
-  failing (verified):
-  - **Text in brackets that it ignores.** With a quoted key, it reads only the key and any key property before an
-    `=`, and drops any other text between the brackets (`GraphPath.java:1170` to `:1194`). So `.p[x'k']`,
-    `.p['k'x]`, and even `.p[3]['k']` read as `.p['k']`, and `.p[q= x 'k']` reads as `.p[q='k']`.
-  - **Indexes with a sign, leading zeros, or digits outside ASCII,** which `Integer.parseInt` reads
-    (`GraphPath.java:1177`). `.p[+3]` and `.p[03]` read as `.p[3]`, `.p[-0]` as `.p[0]`, and an index in
-    Arabic-Indic digits as the same index in ASCII digits.
-  - **Escapes in keys that writers never write,** which `StringEscape.unescape` reads (`GraphPath.java:1191`):
-    those listed in item 9 of the [strings document's section
-    8](2026-11-06-cross-platform-strings.md#8-hazards-to-fix-whatever-is-chosen), and backslash-u escapes with
-    lowercase hexadecimal digits, which are valid in literals. It also reads characters that writers always escape,
-    such as U+00E9 or a line feed, when they are not escaped.
+  accepts more than the syntax, as the specification allows (its section 9.3). Some of that is by design and stays:
+  whitespace and `.p[name='k']`, which its tests pin, `::` for the root package (`GraphPath.java:1085`), quotes around
+  property names that need none, and names outside ASCII. The rest were bugs, side effects of how it found a key and
+  read an index or an escape, through which a malformed ID read as another instead of failing (verified). [#1434],
+  merged on 2026-12-30, fixed all three, one commit each:
+  - **Text in brackets that it ignored.** With a quoted key, it read only the key and any key property before an
+    `=`, and dropped any other text between the brackets. So `.p[x'k']`, `.p['k'x]`, and even `.p[3]['k']` read as
+    `.p['k']`, and `.p[q= x 'k']` read as `.p[q='k']`. Now it accepts only the syntax and whitespace there.
+  - **Indexes with a sign, leading zeros, or digits outside ASCII,** which `Integer.parseInt` reads. `.p[+3]` and
+    `.p[03]` read as `.p[3]`, `.p[-0]` as `.p[0]`, and an index in Arabic-Indic digits as the same index in ASCII
+    digits. Now it accepts an index only as it is written.
+  - **Escapes in keys that writers never write,** which `StringEscape.unescape` reads: those listed in item 9 of the
+    [strings document's section 8](2026-11-06-cross-platform-strings.md#8-hazards-to-fix-whatever-is-chosen), and
+    backslash-u escapes with lowercase hexadecimal digits, which are valid in literals. It also read characters that
+    writers always escape, such as U+00E9 or a line feed, when they were not escaped. Now it accepts a key only if
+    escaping its value gives the same text again. Literals are read as before, and wait for the strings document.
 
-  Fix them one per bug, so that the parser rejects such IDs. The fixes change no file, and the check below shows
-  that none rejects an ID that a writer wrote, so they can come at once. Item 9's fixes to `unescape` reject the
-  malformed backslash-u escapes in keys as well. Octal escapes and dropped backslashes wait there for the strings
-  document's decision 14, on literals, but keys need not wait, since no writer writes either. legend-engine,
-  legend-sdlc, and legend-shared never call `GraphPath.parse`, and every reference ID in the platform, pure, and
-  engine files follows the specification's sections 9.1 and 9.2 (verified), so no fix rejects an ID that a writer
-  wrote. Nor does any change the specification, which does not list these bugs.
+  The fixes change no file, and none rejects an ID that a writer wrote: legend-engine, legend-sdlc, and legend-shared
+  never call `GraphPath.parse`, and the fixed parser reads 1,961,291 reference IDs, from 154 legend-pure and
+  legend-engine jars, back unchanged (verified). It also agrees with a pattern written from the syntax on 25.6 million
+  short paths (verified).
 
-  **Status (2026-12-29):** all three are fixed, one commit each, but not yet merged. In brackets, the parser now
-  accepts only the syntax and whitespace, an index only as it is written, and a key only if escaping its value gives
-  the same text again. Literals are read as before. The fixed parser agrees with a pattern written from the syntax on
-  25.6 million short paths, and reads 1,961,291 reference IDs, from 154 legend-pure and legend-engine jars, back
-  unchanged (verified).
-
-  **Quoted property names (2026-12-29):** the same branch makes these work, also not yet merged. The parser accepted
-  `.'x y'` before, but kept the quotes in the name, so the ID never resolved, and the generator wrote the name without
-  quotes. Both now follow a change to the specification's section 9.1, also written but not merged: a property name
-  that is not made only of ASCII letters, ASCII digits, `_`, and `$` is quoted, and escaped as keys are. Pure cannot
-  declare such a name since [#1422], but it may again, and legend-engine's own grammar still can. This stays
-  version 1. No existing ID changes, and earlier readers fail to resolve the new IDs, as they did the unquoted ones.
+  **Quoted property names** work since [#1434] too. The parser accepted `.'x y'` before, but kept the quotes in the
+  name, so the ID never resolved, and the generator wrote the name without quotes. Both now follow the specification's
+  section 9.1, as [#1433] changed it: a property name that is not made only of ASCII letters, ASCII digits, `_`, and
+  `$` is quoted, and escaped as keys are. Pure cannot declare such a name since [#1422], but it may again, and
+  legend-engine's own grammar still can. This stays version 1. No existing ID changes, and earlier readers fail to
+  resolve the new IDs, as they did the unquoted ones.
   A version 2 would instead change the ID of every instance that is not a packageable element, by the versions
   plan's rule R4, and earlier readers could not load the module at all. Only names on the way to an instance matter
   here: a property's own ID has its name as a key, as in `a::B.properties['x y']`, which earlier readers resolve
@@ -1044,10 +1038,11 @@ legend-engine's 18 modules on JDK 17 with the code of both gives the same files 
 
 What the check has not covered:
 
-- **macOS,** and JDK 17 and 21 on Linux. The round-trip tests run on macOS and Windows in the workflow that checks
-  developer platforms, and on Linux in the main build, and they compile the relational modules twice and compare the
-  files. No test yet compares files made on different platforms. Phase 3's corpus does, since its expected files are
-  fixed.
+- **legend-pure's modules on macOS,** and with JDK 17 and 21 on Linux. The round-trip tests run on macOS and Windows in
+  the workflow that checks developer platforms, and on Linux in the main build, and they compile the relational modules
+  twice and compare the files, but not with files made elsewhere. The corpus's test does that, for the corpus's modules
+  alone, since its expected files are fixed. Before it was merged ([#1435]), it passed on Windows with JDK 8, 11, 17,
+  21, and 25, on Linux with JDK 8 and 25, and on macOS with JDK 25.
 - **legend-engine's other modules.**
 
 ### Phase 3: conformance corpus, first version
@@ -1094,7 +1089,8 @@ What the check has not covered:
   writer, `compile(sources) == file`, written with the same versions. Platform's own sources are the largest single
   test.
 
-**Status (2026-12-29):** begun on 2026-12-27 with the text encoding in Java, which was merged on 2026-12-29 ([#1432]).
+**Status (2026-12-30):** begun on 2026-12-27. The text encoding in Java was merged on 2026-12-29 ([#1432]), and the
+synthetic cases on 2026-12-30 ([#1435]).
 
 - **`PeltTextWriter` and `PeltTextReader`** write and read the content of every kind of PELT file as the text that
   the specification's section 11 defines. The reader accepts any JSON layout and any order of keys, and rejects
@@ -1104,12 +1100,13 @@ What the check has not covered:
   of those in 122 legend-engine jars at 5.6.1-SNAPSHOT, Java and the Python reader and writer of Phase 0 wrote the
   same text, and Java read each text back as the same content. In about 84,000 random changes to such texts, the
   reader never corrected one in silence (verified).
-- **The synthetic cases,** the code that runs them, and their expected files are written, but not yet merged. There are
-  nine cases, `pelt-corpus` in `legend-pure-m3-core`'s test resources, with 288 forms. One of them has no sources, and
-  holds what no source compiles to. Each case has its sources, its files in a zip for each pair of versions (some of
-  the paths are too long for a checkout on Windows), the text of every form, and the content digest of each element.
-  `TestPeltCorpus` runs the three tests above and compiles the sources, on Java 8, 11, 17, 21, and 25 on Windows so
-  far. `PeltCorpusUpdater` writes the expected files again after a change that is meant.
+- **The synthetic cases** are `pelt-corpus` in `legend-pure-m3-core`'s test resources, whose
+  [README](../../legend-pure-core/legend-pure-m3-core/src/test/resources/pelt-corpus/README.md) describes them. There
+  are nine cases, with 288 forms. One of them has no sources, and holds what no source compiles to. Each case has its
+  sources, its files in a zip for each pair of versions (some of the paths are too long for a checkout on Windows), the
+  text of every form, and the content digest of each element. `TestPeltCorpus`, one of the module's unit tests, runs the
+  three tests above and compiles the sources. `PeltCorpusUpdater` writes the expected files again after a change that is
+  meant.
 - **The corpus checked against Python.** The Python reader and writer of Phase 0 agree with all 368 files, compression
   included, and with every text and digest.
 - **Left out of the synthetic cases,** since the strings document's decisions on coordinates may change their
@@ -1117,10 +1114,10 @@ What the check has not covered:
   can be added once those decisions are made.
 - **Found:** the specification let the year of a date be any `i32`, but legend-pure's readers reject a year outside
   -999,999,999 to 999,999,999, the range of Java's `Year`. On 2026-12-29, it was decided that the specification takes
-  that range, which changes no file: legend-pure has had the limit since before it wrote PELT files. The change is
-  written, but not yet merged. With it, the specification also requires dates and times that exist. It let the month,
-  day, hour, minute, and second each be from 0 to 127, while legend-pure's readers have always rejected a date such as
-  February 30 and a time such as 24:00.
+  that range, which changes no file: legend-pure has had the limit since before it wrote PELT files. [#1433] made the
+  change, and was merged on 2026-12-30. With it, the specification also requires dates and times that exist. It let the
+  month, day, hour, minute, and second each be from 0 to 127, while legend-pure's readers have always rejected a date
+  such as February 30 and a time such as 24:00.
 - **What is left:** the packaging, with the real modules, the LICENSE, and the NOTICE; and a Java test of the
   specification's vectors for 3- and 4-byte string IDs, which no Java test uses yet.
 
@@ -1180,10 +1177,12 @@ The gate chose Option 1, with the level-7-like setting, on 2026-11-20.
 - **`FileSerializer` keeps comparing bytes** before rewriting a file. The first build after the switch rewrites
   each compressed file once, so output becomes byte-identical without a clean build.
 
-**Status (2026-12-10):** begun on 2026-12-09, ahead of the roadmap's order, since the encoder and the switch wait
+**Status (2026-12-30):** begun on 2026-12-09, ahead of the roadmap's order, since the encoder and the switch wait
 for no earlier phase, and both were merged on 2026-12-10 ([#1413]). The first release after 5.116.0 is the first
 that writes with the encoder, and from that release on, the encoder is frozen. The corpus's files and
-`write(dump) == file` come with Phase 3's synthetic cases, and the canonicality check is left.
+`write(dump) == file` came with Phase 3's synthetic cases ([#1435]). Tests make the canonicality check on the files
+that they compile: Phase 2's round-trip tests decode and encode each one again ([#1429]). A tool that makes it on other
+files, such as those in a released jar, is left.
 
 - **The encoder** is `CanonicalDeflater`, with the level-7-like setting alone and no settings to choose. It lives
   with the PELT serialization code, in `legend-pure-m3-core`'s `org.finos.legend.pure.m3.serialization.compiler`,
@@ -1286,6 +1285,10 @@ critical path for the invariant.
   declares a quoted property name, or one named `::`, in a class or an association no longer compiles. The code that
   this parser reads in legend-pure, legend-engine, legend-sdlc, and legend-shared declares none, apart from the
   legend-pure tests that did. Readers are unchanged, so any existing file that holds such a name reads as before.
+- **Quoting property names in reference IDs, and rejecting malformed IDs** ([#1434]) change no file of a model that
+  compiles, since no property in one has a name that needs quotes. The files of earlier releases read as before: the
+  only IDs in them that the syntax does not allow are those of instances reached through such a property, and none of
+  those ever resolved to its instance (Phase 0).
 - **If a Phase 2 fix changes an uncompressed format,** it gets a new version through the existing extension
   mechanism, and readers keep the old version.
 - **Builds** place no new requirement on dependencies, under any option.
@@ -1323,8 +1326,9 @@ critical path for the invariant.
    manifest. Until this is decided, the specification says that writers need not reject either kind of name, as
    legend-pure does not (its section 8.2), so the error would come with a change to it.
 8. **Where the corpus lives,** and its size budget: decided on 2026-12-29. Only the synthetic cases are checked in, in
-   `legend-pure-m3-core`'s test resources, and they may take at most 10 MB, and 1 MB compressed. The first version
-   takes 4.3 MB, and 0.3 MB compressed. They can move to a Maven module of their own once the zip is published. The
+   `legend-pure-m3-core`'s test resources, and they may take at most 10 MB, and 1 MB compressed. The first version,
+   merged on 2026-12-30 ([#1435]), takes 4.3 MB, and 0.3 MB compressed. They can move to a Maven module of their own
+   once the zip is published. The
    zip of each release adds the real modules, and has no limit yet. The price is that legend-pure's own tests compare
    no real module with fixed files: the real modules' files come from the build that releases them, so they test other
    implementations. The round-trip tests of Phase 2 cover part of that. The alternatives, with sizes from legend-pure's
@@ -1425,3 +1429,6 @@ critical path for the invariant.
 [#1430]: https://github.com/finos/legend-pure/pull/1430
 [#1431]: https://github.com/finos/legend-pure/pull/1431
 [#1432]: https://github.com/finos/legend-pure/pull/1432
+[#1433]: https://github.com/finos/legend-pure/pull/1433
+[#1434]: https://github.com/finos/legend-pure/pull/1434
+[#1435]: https://github.com/finos/legend-pure/pull/1435

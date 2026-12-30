@@ -16,7 +16,9 @@ provider V1 has named its files with a `FilePathFormatter` and a copy of the has
 sections 1.6, 3, 6.2, 9, and 11 noted that PELT writers have rejected unpaired surrogates since [#1415]. On
 2026-12-11, sections 6.5, 9, and 11, and decision 10, noted that they have rejected path segments outside ASCII
 since [#1418]. On 2026-12-18, sections 1.2, 1.6, and 9 noted that classes and associations have not been able to
-declare quoted property names since [#1422]. Related: [byte-identical PELT
+declare quoted property names since [#1422]. On 2026-12-30, sections 1.6 and 6.4 noted that reference IDs quote and
+escape property names that need it, and that their parser accepts keys only as writers write them, since [#1434], and
+sections 9 and 11 that the byte-identity plan's corpus has its first cases since [#1435]. Related: [byte-identical PELT
 files](2026-10-15-pelt-byte-identity.md), [PELT consistency checks](2026-10-15-pelt-consistency-checks.md), [path
 provider and reference ID versions](2026-10-16-pelt-path-provider-and-reference-id-versions.md), and the
 [roadmap](2026-10-16-pelt-serialization-roadmap.md) for how they fit together.
@@ -234,7 +236,7 @@ character, so nothing reports it.
 | Length prefixes | UTF-8 byte counts, in the string index and in m4's `writeString`. |
 | String index order | UTF-16 length, then UTF-16 code unit order (`StringWriterV3.java:308`). |
 | Other orders | Module metadata (`String.compareTo`, at the five sites that the byte-identity plan lists in its section 1.1), node properties by name (`SerializerV1.java:598`), and candidate paths in reference ID generation, by UTF-16 length and then code unit order (`ReferenceIdGenerator.java:412`). The last is a generation rule: it decides content, not only its encoding. |
-| Reference ID text | Keys are escaped by `StringEscape.escape` (`GraphPath.java:871`). It puts a backslash before `'` and `\`, writes `\b`, `\t`, `\n`, `\f`, and `\r` for those five control characters, and writes every other code unit outside U+0020 to U+007F as a backslash-u escape with four uppercase hex digits (`StringEscape.java:150` to `:156`). Keys are ASCII, with UTF-16 escapes, so IDs are ASCII whenever their property names are, as every name that Pure source can declare has been since [#1422]. Until then, a property declared with a quoted name could have put other text in an ID (`pelt-format.md`, section 12). legend-pure's own code has done the work since [#1402]; a third-party library did before (6.4). |
+| Reference ID text | Keys are escaped by `StringEscape.escape` (`GraphPath.java:902`). It puts a backslash before `'` and `\`, writes `\b`, `\t`, `\n`, `\f`, and `\r` for those five control characters, and writes every other code unit outside U+0020 to U+007F as a backslash-u escape with four uppercase hex digits (`StringEscape.java:150` to `:156`). Since [#1434], a property name that is not made only of ASCII letters, ASCII digits, `_`, and `$` is quoted and escaped in the same way (`GraphPath.java:493`). So IDs are ASCII, with UTF-16 escapes. Until then, such a name was written as it is, and could have put other text in an ID (`pelt-format.md`, section 12), though Pure source has not been able to declare one since [#1422]. legend-pure's own code has done the work since [#1402]; a third-party library did before (6.4). |
 | Source information | Six integers per node, in the unit of whichever parser produced them. No unit is recorded. |
 | File names | Each path segment, extension included, is limited to 126 UTF-16 code units, to fit 255 bytes of UTF-16 (`FilePathProviderExtensionV1.java:39`, since [#1414]). The overflow hash runs over code points (`FilePathProviderExtensionV1.java:116`). Linux file systems such as ext4 limit a name to 255 bytes, which 126 characters from U+0800 to U+FFFF exceed in UTF-8 (378 bytes). This cannot happen today, since legend-pure's grammar allows only ASCII element names. Section 6.5 has options for names outside ASCII. |
 
@@ -289,7 +291,7 @@ character, so nothing reports it.
     and `(inner)`, and case-insensitive searches missed matches, both of sources and file names and in the
     language server's completion and workspace symbols (verified).
 - **Unicode tables.** Character properties come from the JDK. The compiler uses them in the multi-line layout
-  (`Character.isWhitespace`) and in graph path validation (`Character.isLetterOrDigit`, `GraphPath.java:1126`).
+  (`Character.isWhitespace`) and in graph path validation (`Character.isLetterOrDigit`, `GraphPath.java:1136`).
   Java's whitespace set is the same on JDK 11, 17, 21, and 25 (verified): U+0009 to U+000D, U+001C to U+0020,
   U+1680, U+2000 to U+2006, U+2008 to U+200A, U+2028, U+2029, U+205F, and U+3000. It is not Unicode's `White_Space`
   property, which Rust's `char::is_whitespace` follows: that adds U+0085, U+00A0, U+2007, and U+202F, and leaves
@@ -492,12 +494,11 @@ same for the file-name hash, for the same reason, and [#1414] did it. Since [#14
 strings in the text of `toRepresentation` and of `format`'s `%r`, in both engines, so that the text reads back as
 the same string, and a change to what it writes changes that text as well.
 
-**Readers accept more than writers write.** `GraphPath.parse` reads a key with `StringEscape.unescape`, which also
-accepts the escapes that section 8's item 9 lists, except those with fewer than four hex digits, which it rejects.
-The specification states what writers write, and readers accept at least that. Rejecting those escapes in literals
-cannot reject a reference ID, since `escape` writes none of them. The byte-identity plan's Phase 0 lists them among
-the reference ID parser's bugs: keys reject what item 9's fixes make errors, and need not wait for decision 14 to
-reject octal escapes and dropped backslashes, since writers never write them.
+**Readers of reference IDs accept only the escapes that writers write.** `GraphPath.parse` reads a key with
+`StringEscape.unescape`, which also accepts the escapes that section 8's item 9 lists, except those with fewer than four
+hex digits. Since [#1434], the parser rejects them all, by checking that `escape` gives the same text again, so keys did
+not wait for item 9's fixes or for decision 14. The byte-identity plan's Phase 0 records that among the reference ID
+parser's bugs. Rejecting those escapes in literals cannot reject a reference ID, since `escape` writes none of them.
 
 ### 6.5 File names
 
@@ -732,8 +733,8 @@ For the recommended combination. Items marked *now* are the hazards of section 8
   the coordinate rules of section 4.
 - **Corpus** (its Phase 3): supplementary characters in strings, in quoted column names, and before tokens on the
   same line; U+E000 to U+FFFF beside supplementary characters, for order; and sources with CRLF, CR only, and a
-  BOM. Its first cases, written on 2026-12-29, have all but unescaped supplementary characters, CR only, and a BOM,
-  which wait for decisions 3 to 5, since those may change positions.
+  BOM. Its first cases, merged on 2026-12-30 ([#1435]), have all but unescaped supplementary characters, CR only, and a
+  BOM, which wait for decisions 3 to 5, since those may change positions.
 - **Now:** add the build rule and the continuous integration run that keep the default-charset and default-locale
   fixes from being undone (section 8's items 1 and 8). The fixes are done ([#1403], [#1404], and [#1405]).
 - **One home for the rules:** m4's tools package, for example an extension of `TextTools`, holding code point
@@ -812,8 +813,8 @@ In one table:
    for supplementary characters, with exclusions where needed, so that the differences are visible before L2 changes
    them.
 2. **With the byte-identity plan's Phases 0 and 3:** the string rules of this document's 6.1 to 6.5 in
-   `pelt-format.md` (its sections 2, 8, and 9), and the corpus cases. The specification states the
-   rules; the corpus cases remain.
+   `pelt-format.md` (its sections 2, 8, and 9), and the corpus cases. Done, except for the corpus cases that wait for
+   decisions 3 to 5 (section 9): the specification states the rules, and the corpus has the other cases ([#1435]).
 3. **After the rest of decision 1 (literals, function results, and outside data), and decisions 3, 4, and 5:** V2
    enforcement, C2 in legend-pure's parsers and language server, legend-engine's end columns, and the front ends'
    conversions, under one release note.
@@ -863,3 +864,5 @@ In one table:
 [#1415]: https://github.com/finos/legend-pure/pull/1415
 [#1418]: https://github.com/finos/legend-pure/pull/1418
 [#1422]: https://github.com/finos/legend-pure/pull/1422
+[#1434]: https://github.com/finos/legend-pure/pull/1434
+[#1435]: https://github.com/finos/legend-pure/pull/1435

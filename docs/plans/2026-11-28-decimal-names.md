@@ -461,9 +461,11 @@ Two things that follow from it were done the same day:
 - **The content digest** of byte identity's Phase 1 ([#1423], merged on 2026-12-23) now hashes a Decimal's canonical
   numeral. Until then, on its branch, it hashed the plain string, which gave `1e3d` and `1000d` one digest.
 
+The conformance corpus of byte identity's Phase 3, merged on 2026-12-30 ([#1435]), has Decimals with exponents in two of
+its cases, `numbers` and `forms`.
+
 **Still to do:**
 
-- An entry in the conformance corpus, once byte identity's Phase 3 makes one.
 - Wherever the compiled engine makes a Decimal from a Float, a large Float gives a negative scale, since the engine
   reads what `Double.toString` writes: `10000000.0->toDecimal()` is (10, -6) (`CoreHelper.java:609`). The interpreted
   engine gives (100000000, 1). The difference is not new, and `toString` shows it as before: `10000000` in the compiled
@@ -718,8 +720,8 @@ Under 3.2, as chosen:
   text encodings follow. The mark in the manifests of the modules that use the encoding would be added there too, if
   wanted.
 - **The roadmap.** The Decimal bullet of its item 1 was settled on 2026-12-22, and the merge finished it. The encoding's
-  corpus entry, which the roadmap's shared rule 3 asks for, waits for the corpus, and the mark falls under its shared
-  rules 1 and 5.
+  corpus entry, which the roadmap's shared rule 3 asks for, came with the corpus ([#1435]), and the mark falls under its
+  shared rules 1 and 5.
 - **The versions plan,** if its version records carry the mark: a name for the encoding.
 
 Under 3.1, it would have been instead:
@@ -881,8 +883,8 @@ One of two things would call for it:
   named, and a second implementation then relies on the answer. So this is the time to settle at least the bounds of
   Floats, and the last time that a renaming is Java's concern alone.
 
-Until then, byte identity's Phase 3 should leave such numbers out of the conformance corpus, so that the corpus does not
-fix their names.
+Until then, the conformance corpus of byte identity's Phase 3 should have no such numbers, so that it does not fix their
+names. Its first version has none: its longest numeral, that of `4.9e-324`, has 327 characters.
 
 The work would be:
 
@@ -890,8 +892,8 @@ The work would be:
 2. Scan existing models for names beyond it. Files show them, since they hold names, and so do sources.
 3. Change what Java creates and names (section 7), or what it rejects. For exponents, also change element version 1's
    writer and reader, and the interpreted engine's readers of Float names (section 9, item 6).
-4. In the same change, revise the specification's sections 5.1 and 6.2, with test vectors and, once there is a corpus,
-   entries in it (the roadmap's shared rule 3).
+4. In the same change, revise the specification's sections 5.1 and 6.2, with test vectors and entries in the corpus (the
+   roadmap's shared rule 3).
 
 **Recommended:** leave these names as they are for now. If only the rules for compilers call for a decision, bound
 Floats, with the limit above. If a model needs such numbers, write exponents, with a K of at least 323.
@@ -899,3 +901,4 @@ Floats, with the limit above. If a model needs such numbers, write exponents, wi
 [#1423]: https://github.com/finos/legend-pure/pull/1423
 [#1424]: https://github.com/finos/legend-pure/pull/1424
 [#1428]: https://github.com/finos/legend-pure/pull/1428
+[#1435]: https://github.com/finos/legend-pure/pull/1435
