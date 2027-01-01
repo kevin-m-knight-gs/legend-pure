@@ -97,6 +97,13 @@ is the same; reference ID versions are another matter (below).
 **Why ignore source information:** a line shift in a dependency does not make its dependents inconsistent.
 Including it would send every platform edit down the slow path.
 
+**What an element's place still changes:** expressions refer to the imports of their section by a name made from the
+name of the source and the number of the section, and those references are content. So moving an element to another
+source, or adding a section above it, can change its ECD although nothing that its dependents rely on has changed. In
+the corpus, adding lines changed no ECD, but adding a section changed 38 of 69, and renaming the sources 33 (verified).
+Whether to do anything about that is a question for Phase 1's measurement. An ECD that left these references out would
+need a prefix of its own, unless the change came before anything stores ECDs.
+
 **Why not add back references from other elements:** comparisons can pair them with a serializable form, but they
 come from the elements that refer to it, which are mostly in its dependents, so including them would change a
 dependency's ECDs whenever a dependent changed.
@@ -406,7 +413,10 @@ would reject as dependencies. Phase 1 writes the complete file.
 
 ### Phase 1: the consistency file, and the fast path
 
-- ECD and MCD computation. This comes first, since it needs nothing that is not merged.
+- ECD and MCD computation. This comes first, since it needs nothing that is not merged. It was written on 2027-01-01, on
+  the branch `serialization/consistency_digests`, and is not yet merged. An implementation that was written from the
+  specification gives the same ECDs for the 2,047 elements of platform, and the same MCD (verified). The specification
+  gets the definitions along with the consistency file, which is the first thing to store these digests.
 - A measurement with those digests, on pairs of existing releases of legend-pure and legend-engine, before the file's
   format is fixed: how often a change of version would have failed a dependent's referenced-element check, and why. It
   bears on how coarse that check is ([decision 5](#decisions-and-open-questions)), and on `STRICT` as the default.

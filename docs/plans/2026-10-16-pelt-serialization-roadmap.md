@@ -168,7 +168,7 @@ Byte identity's first four phases are done as well, except for parts of Phases 2
      ([#1441]). The encoder, which the specification now specifies, and the switch of the compressing extensions to it
      were merged on 2026-12-10 ([#1413]), and the corpus's compressed files on 2026-12-30 ([#1435]);
    - the digests of elements and modules from the consistency checks' Phase 1, which need nothing that is not merged,
-     and then a measurement with them of how coarse the checks would be;
+     and are written, but not yet merged, and then a measurement with them of how coarse the checks would be;
    - the fix for builds that are not clean, which write too few of a module's back references
      ([determinism findings](2026-10-15-pelt-byte-identity.md#determinism-findings)). It is written, but not yet merged
      ([#1437]);
