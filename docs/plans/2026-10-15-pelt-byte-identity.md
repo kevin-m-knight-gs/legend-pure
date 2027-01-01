@@ -21,8 +21,11 @@ check found three compiler bugs, which were fixed outside this plan: the fixes f
 ([#1430]), and the fix for the third on 2026-12-29 ([#1431]). Phase 3 also began on 2026-12-27, with the text encoding
 in Java, which was merged on 2026-12-29 ([#1432]). The same day, decision 8, on where the corpus lives, was made. The
 corpus's synthetic cases were merged on 2026-12-30 ([#1435]), and what was left of Phase 3, its packaging and one test,
-was written the same day, and is not yet merged. The fixes for the bugs in the reference ID parser were merged the same
-day ([#1434]), along with quoted property names in reference IDs, which the specification allows since [#1433].
+was written the same day, and is not yet merged ([#1439] and [#1440]). The fixes for the bugs in the reference ID parser
+were merged the same day ([#1434]), along with quoted property names in reference IDs, which the specification allows
+since [#1433]. On 2027-01-01, what was left of Phase 5, a tool that checks whether files are canonical, was written, and
+is not yet merged ([#1441]). The same day, decision 7, on names that differ only in case and Windows device names, was
+deferred until projects downstream of legend-engine have been checked for them.
 
 ## Goal
 
@@ -706,7 +709,9 @@ it the three benefits above. Whether they are worth more than today's compressio
   legend-engine, `legend-engine-xt-analytics-quality-pure` defines the enumerations `INVALID` and `Invalid`, and
   `invalid1` and `Invalid1`, in one package, as test data for its naming checks (verified). Its jar holds all eight
   of their files, but written to or unpacked onto a case-insensitive file system, four of them are lost without an
-  error. The error would need one enumeration of each pair renamed first.
+  error. The error would need one enumeration of each pair renamed first. On 2027-01-01, a scan of the file names in all
+  Legend jars of a local Maven repository, of which 3,965 have PELT files, found no other module with such a pair
+  (verified). It covers no project downstream of legend-engine, so decision 7 is deferred until those have been checked.
 - **Windows device names.** Windows also reserves device names, compared without regard to case. Which, and where,
   depends on the version. In a path with a directory, Windows 11 build 26300 reserves only `NUL`, and only without
   an extension, so of PELT paths only a directory named `nul` is affected: a package's, or a module's directory of
@@ -718,7 +723,8 @@ it the three benefits above. Whether they are worth more than today's compressio
   digit before its first underscore (`CodeRepository.java:29`). Whether earlier versions also treat `CONIN$` and
   `CONOUT$` as devices inside a directory, which element names can spell, is not checked. The
   [strings document](2026-11-06-cross-platform-strings.md#65-file-names) puts them under the same build-time error
-  as case-only differences, after their own scan, so decision 7 covers both.
+  as case-only differences, after their own scan, so decision 7 covers both. The scan of 2027-01-01 looked for all of
+  these names too, `CONIN$` and `CONOUT$` among them, with and without an extension, and found none (verified).
 - **Constants.** File signatures (for example `Long.parseLong("PureManifest", 36)`) and version numbers, listed as
   numbers.
 - **Special strings.** The special-string table in `BaseStringIndex` (`SPECIAL_STRING_IDS`), listed in full.
@@ -972,7 +978,8 @@ production calls the tools yet.
 Exit: serializable forms, and files written with the default versions, are identical across repeated builds and
 across the matrix, or every difference is one in content, recorded for a separate fix.
 
-**Status (2026-12-29):** done, except for the name checks that wait for decision 7. Beyond the items marked above as
+**Status (2027-01-01):** done, except for the name checks that wait for decision 7, which is deferred. Nothing else in
+this plan or the others waits for them. Beyond the items marked above as
 merged, the split of `SerializerV1` was merged on 2026-12-26 ([#1426]), and the generator's back references and the
 round-trip tests on 2026-12-27 ([#1429]).
 
@@ -1049,12 +1056,11 @@ reason, such a build does not pick up changes to the module's Pure sources. Rele
 built clean: in 24 legend-pure releases from 5.85.0 to 5.116.0, platform's index names every file. In 2 of 19 local
 snapshot builds, it did not.
 
-The fix is written, but not yet merged, on the branch `compiler/non_clean_build`: the modules to write are always
-compiled, and so are those that depend on them, even when they could be loaded. With it, a second build of
-`legend-pure-m3-core` without `clean` gives the same files as the first, and so do second builds of the path, mapping,
-and relational modules. For those three, the step that makes the PAR files had to be skipped: it fails in a build
-without `clean`, since it finds the module in the earlier output as well as in the sources. That is a separate problem,
-and is not fixed.
+The fix is written, but not yet merged ([#1437]): the modules to write are always compiled, and so are those that depend
+on them, even when they could be loaded. With it, a second build of `legend-pure-m3-core` without `clean` gives the same
+files as the first, and so do second builds of the path, mapping, and relational modules. For those three, the step that
+makes the PAR files had to be skipped: it fails in a build without `clean`, since it finds the module in the earlier
+output as well as in the sources. That is a separate problem, and is not fixed.
 
 What the check has not covered:
 
@@ -1109,8 +1115,8 @@ What the check has not covered:
   test.
 
 **Status (2026-12-30):** begun on 2026-12-27. The text encoding in Java was merged on 2026-12-29 ([#1432]), and the
-synthetic cases on 2026-12-30 ([#1435]). The rest is written, but not yet merged, on two branches:
-`serialization/string_id_vectors` and `serialization/pelt_conformance_zip`.
+synthetic cases on 2026-12-30 ([#1435]). The rest is written, but not yet merged: the test of 3- and 4-byte string IDs
+([#1439]), and the packaging ([#1440]).
 
 - **`PeltTextWriter` and `PeltTextReader`** write and read the content of every kind of PELT file as the text that
   the specification's section 11 defines. The reader accepts any JSON layout and any order of keys, and rejects
@@ -1208,12 +1214,13 @@ The gate chose Option 1, with the level-7-like setting, on 2026-11-20.
 - **`FileSerializer` keeps comparing bytes** before rewriting a file. The first build after the switch rewrites
   each compressed file once, so output becomes byte-identical without a clean build.
 
-**Status (2026-12-30):** begun on 2026-12-09, ahead of the roadmap's order, since the encoder and the switch wait
+**Status (2027-01-01):** begun on 2026-12-09, ahead of the roadmap's order, since the encoder and the switch wait
 for no earlier phase, and both were merged on 2026-12-10 ([#1413]). The first release after 5.116.0 is the first
 that writes with the encoder, and from that release on, the encoder is frozen. The corpus's files and
 `write(dump) == file` came with Phase 3's synthetic cases ([#1435]). Tests make the canonicality check on the files
 that they compile: Phase 2's round-trip tests decode and encode each one again ([#1429]). A tool that makes it on other
-files, such as those in a released jar, is left.
+files, such as those in a released jar, was written on 2027-01-01, and is not yet merged ([#1441]). Nothing else is
+left.
 
 - **The encoder** is `CanonicalDeflater`, with the level-7-like setting alone and no settings to choose. It lives
   with the PELT serialization code, in `legend-pure-m3-core`'s `org.finos.legend.pure.m3.serialization.compiler`,
@@ -1232,6 +1239,16 @@ files, such as those in a released jar, is left.
   only two. Each buffers its uncompressed payload and compresses it at once. Their tests now compare with the
   canonical encoder.
 - **`FileSerializer` needed no change:** it writes through `FileWriteTools.writeIfModified`, which compares bytes.
+- **The canonicality check** is `PeltFileCanonicalityChecker`, which checks the files of a directory or jar, and needs
+  no compiled graph. For each file that is not canonical, it says whether the file cannot be read, holds content that
+  cannot be written, has bytes after its content, or differs in its compression alone or in its encoding. Compression is
+  apart because every compressed file of 5.116.0 and earlier is expected to differ in it, which would hide anything
+  else.
+- **Checked with it:** legend-pure's own modules at 5.116.1-SNAPSHOT, with the canonical encoder, are all canonical, in
+  3,501 files. So are the 2,247 files of platform at 5.63.0, which are not compressed. Of the 6,607 files of
+  legend-pure's modules at 5.85.0 and 5.116.0, and the 93,944 in 145 legend-engine jars at 5.6.1-SNAPSHOT, all but 127
+  differ from the canonical ones, and only in compression (verified). That agrees with what the specification's section
+  12 says of earlier releases.
 
 ### Phase 6: rules for compilers, and a second implementation
 
@@ -1355,7 +1372,9 @@ critical path for the invariant.
    [path provider and reference ID versions plan](2026-10-16-pelt-path-provider-and-reference-id-versions.md)
    fixes this for later readers. Earlier readers would then reject each renamed module when they load its
    manifest. Until this is decided, the specification says that writers need not reject either kind of name, as
-   legend-pure does not (its section 8.2), so the error would come with a change to it.
+   legend-pure does not (its section 8.2), so the error would come with a change to it. Deferred on 2027-01-01: the one
+   module is the only one found in legend-pure and legend-engine, and no device name was (section 5), but projects
+   downstream of them have yet to be checked. They are not available here, and checking them will take some time.
 8. **Where the corpus lives,** and its size budget: decided on 2026-12-29. Only the synthetic cases are checked in, in
    `legend-pure-m3-core`'s test resources, and they may take at most 10 MB, and 1 MB compressed. The first version,
    merged on 2026-12-30 ([#1435]), takes 4.3 MB, and 0.3 MB compressed. They can move to a Maven module of their own
@@ -1463,3 +1482,7 @@ critical path for the invariant.
 [#1433]: https://github.com/finos/legend-pure/pull/1433
 [#1434]: https://github.com/finos/legend-pure/pull/1434
 [#1435]: https://github.com/finos/legend-pure/pull/1435
+[#1437]: https://github.com/finos/legend-pure/pull/1437
+[#1439]: https://github.com/finos/legend-pure/pull/1439
+[#1440]: https://github.com/finos/legend-pure/pull/1440
+[#1441]: https://github.com/finos/legend-pure/pull/1441

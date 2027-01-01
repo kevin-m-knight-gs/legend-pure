@@ -18,7 +18,9 @@ sections 1.6, 3, 6.2, 9, and 11 noted that PELT writers have rejected unpaired s
 since [#1418]. On 2026-12-18, sections 1.2, 1.6, and 9 noted that classes and associations have not been able to
 declare quoted property names since [#1422]. On 2026-12-30, sections 1.6 and 6.4 noted that reference IDs quote and
 escape property names that need it, and that their parser accepts keys only as writers write them, since [#1434], and
-sections 9 and 11 that the byte-identity plan's corpus has its first cases since [#1435]. Related: [byte-identical PELT
+sections 9 and 11 that the byte-identity plan's corpus has its first cases since [#1435]. On 2027-01-01, section 11
+noted that the scans for case-only collisions and device names are done for legend-pure and legend-engine, and that the
+byte-identity plan's decision 7 waits for those of downstream projects. Related: [byte-identical PELT
 files](2026-10-15-pelt-byte-identity.md), [PELT consistency checks](2026-10-15-pelt-consistency-checks.md), [path
 provider and reference ID versions](2026-10-16-pelt-path-provider-and-reference-id-versions.md), and the
 [roadmap](2026-10-16-pelt-serialization-roadmap.md) for how they fit together.
@@ -808,8 +810,10 @@ In one table:
 
 1. **Now, independently:** the fixes in section 8, one per bug, of which item 2 and the first step of item 9 are done
    ([#1403], [#1404], and [#1402]), and item 1 is done in legend-pure ([#1405]) except for its build rule; the scans
-   (escapes in literals, case-only collisions, and device names; the ones for unpaired surrogates and non-ASCII path
-   segments are done, and [#1415] and [#1418] followed them); and PCT tests that record each store's current results
+   (escapes in literals, and case-only collisions and device names in projects downstream of legend-engine, for which
+   the byte-identity plan's decision 7 waits; the ones for case-only collisions and device names in legend-pure and
+   legend-engine are done, and so are those for unpaired surrogates and non-ASCII path segments, which [#1415] and
+   [#1418] followed); and PCT tests that record each store's current results
    for supplementary characters, with exclusions where needed, so that the differences are visible before L2 changes
    them.
 2. **With the byte-identity plan's Phases 0 and 3:** the string rules of this document's 6.1 to 6.5 in

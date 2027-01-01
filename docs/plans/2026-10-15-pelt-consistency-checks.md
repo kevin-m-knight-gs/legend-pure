@@ -1,8 +1,10 @@
 # Plan: PELT consistency checks
 
-Status: proposal, 2026-10-15, revised 2026-12-30.
+Status: proposal, 2026-10-15, revised 2027-01-01. That day, decisions 2 and 8, on the size and the encoding of element
+digests, were made as recommended, and Phase 1 began with the digests, which need nothing that is not merged.
 Prerequisite: [path provider and reference ID versions](2026-10-16-pelt-path-provider-and-reference-id-versions.md),
-through its Phase 2, which adds the R6 that reduces each external reference to its element. This plan starts after it.
+through its Phase 2, which adds the R6 that reduces each external reference to its element. It is written, but not yet
+merged ([#1436]). Everything here that uses external references starts after it.
 It also needed [byte-identical PELT files](2026-10-15-pelt-byte-identity.md) through its Phase 3, whose conformance
 corpus this plan's Phase 1 adds to, and the compiler fixes that the byte-identity plan's Phase 2 called for. All of that
 is merged ([#1435], [#1430], and [#1431]). What is left of those phases, the corpus's packaging and the checks of names
@@ -87,10 +89,10 @@ At load time:
 
 ### Element content digest (ECD)
 
-`ECD(e)` is SHA-256 over the ASCII bytes `pelt-ecd-1`, a zero byte, and the element's serializable form in the
-byte-identity plan's digest encoding, without source information: every instance record leaves out its field
-with tag 3 (`pelt-format.md`, section 10.1). Whichever format versions write the element's file, its ECD is the
-same; reference ID versions are another matter (below).
+`ECD(e)` is the first 16 bytes of the SHA-256 hash of the ASCII bytes `pelt-ecd-1`, a zero byte, and the element's
+serializable form in the byte-identity plan's digest encoding, without source information: every instance record leaves
+out its field with tag 3 (`pelt-format.md`, section 10.1). Whichever format versions write the element's file, its ECD
+is the same; reference ID versions are another matter (below).
 
 **Why ignore source information:** a line shift in a dependency does not make its dependents inconsistent.
 Including it would send every platform edit down the slow path.
@@ -122,8 +124,8 @@ versions plan](2026-10-16-pelt-path-provider-and-reference-id-versions.md)).
 
 `MCD(M)` is SHA-256 over the ASCII bytes `pelt-mcd-1`, a zero byte, and then, for each element of M in manifest
 order (sorted by path, in code unit order): the path as a string of the digest encoding (a `u32` count of UTF-8
-bytes, then the bytes; `pelt-format.md`, section 10.1), followed by its ECD, in the size that
-[decision 2](#decisions-and-open-questions) settles.
+bytes, then the bytes; `pelt-format.md`, section 10.1), followed by the 16 bytes of its ECD. An MCD is the whole hash,
+32 bytes.
 
 **An MCD covers only M's own content, not its dependencies'.** Every loaded module is checked against its own
 recorded dependencies, so chaining digests through dependencies would only add false mismatches.
@@ -316,8 +318,7 @@ definition instead.
 
 - The summary grows with the dependency closure: for each transitive dependency, a name, a 32-byte MCD, a digest
   version, a reference ID version, and a label.
-- The details are dominated by ECDs: 32 bytes per element, or 16 if truncated (see
-  [decision 2](#decisions-and-open-questions)).
+- The details are dominated by ECDs, at 16 bytes per element.
 - Referenced elements grow with what the module references, footprints with the classifiers its instances use,
   and declarations with the types the module defines.
 
@@ -405,7 +406,11 @@ would reject as dependencies. Phase 1 writes the complete file.
 
 ### Phase 1: the consistency file, and the fast path
 
-- ECD and MCD computation, dependency digests, and build-time insistence.
+- ECD and MCD computation. This comes first, since it needs nothing that is not merged.
+- A measurement with those digests, on pairs of existing releases of legend-pure and legend-engine, before the file's
+  format is fixed: how often a change of version would have failed a dependent's referenced-element check, and why. It
+  bears on how coarse that check is ([decision 5](#decisions-and-open-questions)), and on `STRICT` as the default.
+- Dependency digests, and build-time insistence.
 - The complete consistency file: the summary, and the details (ECDs, referenced elements, footprints, and
   declarations).
 - The flattening algorithm, which computes the footprints' writer shapes, with the test of agreement with
@@ -482,8 +487,9 @@ digest-version scenario.
 1. **Where the data goes:** one separate file (recommended), two files (a summary and details), or a field in a new
    manifest version. A field would move every new module's manifest to a version that earlier readers reject. Two
    files would add a second kind of file, to spare the fast path from reading the start of a larger one.
-2. **Digest size.** Full SHA-256 for MCDs. For ECDs, full SHA-256 or its first 16 bytes; 16 bytes is recommended,
-   since collisions are not an adversarial concern here.
+2. **Digest size:** decided on 2027-01-01, as recommended: full SHA-256 for MCDs, and its first 16 bytes for ECDs, since
+   collisions are not an adversarial concern here. Digests do not compress, and an element's ECD is stored again in
+   every module that refers to the element.
 3. **An opt-out from build-time insistence for the first release?** Not recommended.
 4. **The source-type rule:** keep it conservative, or relax it after confirming that every reader keys values by
    name only.
@@ -492,9 +498,10 @@ digest-version scenario.
 6. **The reader is code.** A mix of generated code from one build and PELT files from another goes undetected.
    Code generation could embed the module's MCD for comparison later.
 7. **Labels:** the Maven version only, or also a VCS revision.
-8. **ECD encoding:** the byte-identity plan's digest encoding (recommended); the element V1 payload with its string
-   index version pinned, which takes a second encoding pass and has no room for a new kind of value; or the writing
-   extension's own payload, which is simpler but changes every ECD whenever the element format changes.
+8. **ECD encoding:** decided on 2027-01-01, as recommended: the byte-identity plan's digest encoding. The alternatives
+   were the element V1 payload with its string index version pinned, which takes a second encoding pass and has no room
+   for a new kind of value, and the writing extension's own payload, which is simpler but changes every ECD whenever the
+   element format changes.
 9. **A dependency whose consistency format is newer than the loader:** fail (recommended), or keep the summary's
    layout fixed across format versions, so that earlier loaders can still read every module's MCDs.
 
@@ -502,3 +509,4 @@ digest-version scenario.
 [#1430]: https://github.com/finos/legend-pure/pull/1430
 [#1431]: https://github.com/finos/legend-pure/pull/1431
 [#1435]: https://github.com/finos/legend-pure/pull/1435
+[#1436]: https://github.com/finos/legend-pure/pull/1436

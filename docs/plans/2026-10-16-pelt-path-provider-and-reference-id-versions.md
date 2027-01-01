@@ -4,8 +4,8 @@ Status: proposal, 2026-10-16, revised 2026-12-30. This plan merges two earlier o
 (2026-10-15) and on reference ID versions (2026-10-16), which shared their mechanism. Phase 1 is done: its four
 fixes are merged ([#1371], [#1372], [#1373], and [#1398]). Phase 2 adds to the PELT specification, which
 was merged on 2026-12-27 ([#1428]). [Decisions 5 and 8](#11-decisions-to-make), which it needed, were made on
-2026-12-30, and it was written the same day, but is not yet merged. Phase 3 waits until a second version of either
-extension is wanted.
+2026-12-30, and it was written the same day, but is not yet merged ([#1436]). Phase 3 waits until a second version of
+either extension is wanted.
 Related: [byte-identical PELT files](2026-10-15-pelt-byte-identity.md),
 [PELT consistency checks](2026-10-15-pelt-consistency-checks.md), and the
 [roadmap](2026-10-16-pelt-serialization-roadmap.md) for how the plans fit together.
@@ -544,7 +544,7 @@ It writes down what two of the [decisions](#11-decisions-to-make) settle: which 
 
 Output does not change.
 
-**Status (2026-12-30):** written, on the branch `serialization/version_rules`, but not yet merged. What the
+**Status (2026-12-30):** written, but not yet merged ([#1436]). What the
 specification says of version 1's IDs was checked against files alone, with the Python reader of the byte-identity
 plan's Phase 0. Every ID in a quarter of the element files of 151 jars from legend-pure and legend-engine, 1,399,525 of
 them, begins with its element's path, and leads to its own instance in the element's form (verified). In legend-pure's
@@ -694,3 +694,4 @@ Exit: a new version of either extension can ship.
 [#1398]: https://github.com/finos/legend-pure/pull/1398
 [#1414]: https://github.com/finos/legend-pure/pull/1414
 [#1428]: https://github.com/finos/legend-pure/pull/1428
+[#1436]: https://github.com/finos/legend-pure/pull/1436
