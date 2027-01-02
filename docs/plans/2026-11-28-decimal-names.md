@@ -746,7 +746,7 @@ If section 7's exponents are adopted too, under either rule:
   (its section 6.2). Its definitions of canonical numerals (section 5.1) would gain exponents beyond K, and the digest
   and text encodings would follow them. Under 3.1, the Decimal with an exponent would have come too, and the exception
   that 3.2 brought to section 3.3.
-- **The roadmap.** Its item 4 lists them as work for when it is wanted, and they would come with their specification and
+- **The roadmap.** Its item 3 lists them as work for when it is wanted, and they would come with their specification and
   corpus entries, as its shared rule 3 asks.
 
 ## 9. Open points

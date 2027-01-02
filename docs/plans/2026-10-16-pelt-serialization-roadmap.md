@@ -9,9 +9,9 @@ how they depend on each other, the rules they share, and the order to do them in
 
 | Plan | What it does | When |
 |---|---|---|
-| [Byte-identical PELT files](2026-10-15-pelt-byte-identity.md) | Defines a serializable form of each element, makes every PELT file a function of its content alone, and specifies the format | Now |
-| [PELT consistency checks](2026-10-15-pelt-consistency-checks.md) | Finds, before any element loads, modules built against other versions of their dependencies | Digests now; the rest after the versions plan's Phase 2 |
-| [More than one path provider or reference ID version](2026-10-16-pelt-path-provider-and-reference-id-versions.md) (the versions plan) | Lets modules written with different versions of either extension load together | Phase 1 done; Phase 2 now; Phase 3 when a new version is wanted |
+| [Byte-identical PELT files](2026-10-15-pelt-byte-identity.md) | Defines a serializable form of each element, makes every PELT file a function of its content alone, and specifies the format | Done through Phase 5, except for the corpus's packaging and the deferred name checks; Phase 6 when wanted |
+| [PELT consistency checks](2026-10-15-pelt-consistency-checks.md) | Finds, before any element loads, modules built against other versions of their dependencies | Now |
+| [More than one path provider or reference ID version](2026-10-16-pelt-path-provider-and-reference-id-versions.md) (the versions plan) | Lets modules written with different versions of either extension load together | Phases 1 and 2 done; Phase 3 when a new version is wanted |
 | [Strings across platforms and languages](2026-11-06-cross-platform-strings.md) (the strings document) | Sets out options for the string value, source coordinates, the language's string functions, and the format's string rules, and lists hazards to fix whatever is chosen | Hazard fixes now; format decisions with the byte-identity plan's Phase 0, coordinate decisions before its Phase 6, and language decisions separately |
 
 ## Dependencies
@@ -23,7 +23,7 @@ how they depend on each other, the rules they share, and the order to do them in
   serializable form and its digest encoding (Phase 0), the serializable-form tooling (Phase 1), the generator,
   the encoders that take serializable forms, canonical uncompressed payloads, and the check of the compiler's
   determinism (Phase 2), and the conformance corpus, which their file joins (Phase 3). All of that is merged, and
-  they do not need the rest of Phase 3, mostly the corpus's packaging. They also depend on the compiler fixes that
+  they do not need the rest of Phase 3, the corpus's packaging. They also depend on the compiler fixes that
   the determinism check called for, which were made apart from byte identity and are merged
   ([#1430], [#1431]). Without them, a dependency rebuilt from unchanged sources could get different ECDs, which
   fails the referenced-element check of every module that refers to an element whose ECD changed, and two
@@ -31,10 +31,11 @@ how they depend on each other, the rules they share, and the order to do them in
   7](2026-11-18-pelt-compression-measurements.md#7-other-findings)). ECDs are digests of the generator's
   serializable forms, so they do not depend on compression. Their file's details are compressed as module
   metadata is, with the canonical encoder that byte identity's Phase 5 adopted ([#1413]). They also depend on the
-  versions plan's Phase 2 (below).
-- **The versions plan:** Phase 1, now done, depended on nothing. Phase 2 adds to byte identity's specification, which
-  was merged on 2026-12-27 ([#1428]). Phase 3 needs one new metadata version. It needed two until 2026-12-22, when byte
-  identity retired its F2, under which every compressed format also had a version without compression.
+  versions plan's Phase 2 (below), which is merged too ([#1436]), so they wait for nothing more.
+- **The versions plan:** Phases 1 and 2 are done. Phase 1 depended on nothing, and Phase 2 added to byte identity's
+  specification, which was merged on 2026-12-27 ([#1428]). Phase 3 needs one new metadata version. It needed two until
+  2026-12-22, when byte identity retired its F2, under which every compressed format also had a version without
+  compression.
 - **The strings document depends on none of the plans, and they wait for it only in text.** It agrees with byte
   identity's decisions 6 and 7, and decision 7 now covers Windows device names as it recommends. Its decision 10,
   made on 2026-11-20, makes path segments outside ASCII a build-time error in path provider V1. Byte identity's
@@ -50,7 +51,7 @@ how they depend on each other, the rules they share, and the order to do them in
     consistency checks report that before any element loads, naming the version change. The versions plan's
     back-reference check is the backstop for modules without consistency data.
   - The consistency checks find the element that each external reference points into through the versions plan's
-    R6, which its Phase 2 adds, so they work with any reference ID version.
+    R6, which its Phase 2 added, so they work with any reference ID version.
   - The consistency file is found like the module's other files: under the path provider version the module
     records, once modules can record one.
   - Both rely on every PELT loader going through `ElementLoader`, `PureCompilerLoader`, or `MetadataPelt`. The
@@ -135,7 +136,12 @@ scale, such as `1e3d`, did not. Such a Decimal is now named with an exponent, `1
 with an added encoding that earlier readers reject. The specification has the encoding, as the shared rule 3 asks,
 and so does the corpus ([#1435]). No model checked had such a Decimal before the tests that came with that change.
 
-Byte identity's first four phases are done as well, except for parts of Phases 2 and 3:
+The versions plan's Phase 2, which adds to the specification what every later version of a path provider or of reference
+IDs must keep, was merged on 2027-01-01 ([#1436]). That plan's decisions 5 and 8, which it writes down, were made on
+2026-12-30: a back-reference file uses its target's reference ID version, and of the rules for reference IDs, only R5
+and R6 bind every later version.
+
+Byte identity's Phases 0 to 3 and Phase 5 are done as well, except for parts of Phases 2 and 3:
 
 - **Phase 0,** the [specification](../reference/pelt-format.md) of the serializable form and the encoding, merged on
   2026-12-27 ([#1428]). It has the strings document's decisions on the format, made on 2026-11-20: well-formed UTF-8
@@ -150,43 +156,38 @@ Byte identity's first four phases are done as well, except for parts of Phases 2
   compiler's determinism found three compiler bugs
   ([determinism findings](2026-10-15-pelt-byte-identity.md#determinism-findings)). The fixes for two were merged on
   2026-12-27 ([#1430]), and the fix for the third, which also made the compiler infer a wrong type, on 2026-12-29
-  ([#1431]). The name checks remain. They wait for its decision 7, which was deferred on 2027-01-01.
+  ([#1431]). Builds that are not clean, which wrote too few of a module's back references, were found later, and the
+  fix for them was merged on 2027-01-01 ([#1437]). The name checks remain. They wait for its decision 7, which was
+  deferred the same day.
 - **Phase 3,** the conformance corpus. The text encoding in Java was merged on 2026-12-29 ([#1432]), and the synthetic
   cases, with the code that runs them, on 2026-12-30 ([#1435]). By its decision 8, made on 2026-12-29, only those are
-  checked in, and the zip of each release adds the real modules. The packaging and the one test that remained are
-  written, but not yet merged ([#1440] and [#1439]).
+  checked in, and the zip of each release adds the real modules. A Java test of the specification's vectors for 3- and
+  4-byte string IDs was merged on 2027-01-01 ([#1439]). The packaging remains, and is written, but not yet merged
+  ([#1440]).
+- **Phase 5,** the canonical encoder, which the specification now specifies, and the switch of the compressing
+  extensions to it, merged on 2026-12-10 ([#1413]); the corpus's compressed files, merged on 2026-12-30 ([#1435]); and a
+  tool that checks whether the files of a directory or jar are canonical, as the tests do for the files that they
+  compile, merged on 2027-01-01 ([#1441]).
 
 1. **Now, in parallel:**
-   - the versions plan's Phase 2, which adds to the specification, and is all that the consistency checks still wait
-     for. It is written, but not yet merged ([#1436]). That plan's decisions 5 and 8, which it writes down, were made on
-     2026-12-30: a back-reference file uses its target's reference ID version, and of the rules for reference IDs, only
-     R5 and R6 bind every later version;
-   - the rest of byte identity's Phase 3: the corpus's packaging, and a Java test of the specification's vectors for 3-
-     and 4-byte string IDs. Both are written, but not yet merged ([#1440] and [#1439]);
-   - the rest of byte identity's Phase 5, which adopted the canonical encoder: a tool that checks whether the files of a
-     directory or jar are canonical, as the tests do for the files that they compile. It is written, but not yet merged
-     ([#1441]). The encoder, which the specification now specifies, and the switch of the compressing extensions to it
-     were merged on 2026-12-10 ([#1413]), and the corpus's compressed files on 2026-12-30 ([#1435]);
-   - the digests of elements and modules from the consistency checks' Phase 1, which need nothing that is not merged,
-     and are written, but not yet merged, and then a measurement with them of how coarse the checks would be;
-   - the fix for builds that are not clean, which write too few of a module's back references
-     ([determinism findings](2026-10-15-pelt-byte-identity.md#determinism-findings)). It is written, but not yet merged
-     ([#1437]);
+   - the packaging of byte identity's corpus, which is all that is left of its Phase 3. It is written, but not yet
+     merged ([#1440]);
+   - the consistency checks, with their Phases 1 and 2 in one release. They begin with the digests of elements and
+     modules, which are written, but not yet merged. Next is a measurement with the digests of how coarse the checks
+     would be, and then the rest, beginning with the format of the consistency file;
    - the strings document's remaining hazard fixes (its section 8), one per bug, beginning with two checks that
      keep legend-pure's fixes from being undone: the build rule against default-charset calls (its item 1), and
      test runs under another charset and another locale (its item 8); and its scans of existing models.
-2. **Next:** the rest of the consistency checks, with Phases 1 and 2 in one release, once the versions plan's Phase 2 is
-   merged.
-3. **Once decided:** the name checks left from byte identity's Phase 2. Its decision 7 was deferred on 2027-01-01, until
+2. **Once decided:** the name checks left from byte identity's Phase 2. Its decision 7 was deferred on 2027-01-01, until
    projects downstream of legend-engine have been checked for names that differ only in case. Nothing else waits for it.
-4. **When wanted:** byte identity's Phase 6, rules for compilers and a second implementation, with the non-Java
+3. **When wanted:** byte identity's Phase 6, rules for compilers and a second implementation, with the non-Java
    work, once the strings document's decisions on coordinates (its decisions 3 to 5) are made; the versions plan's
    Phase 3, with the first new version of either extension; and a remedy for extremely long Float and Decimal
    names, such as that of `1.0e100000`, which has 100,003 characters. No model checked has one, and element version
    1 has room for shorter names, so this can wait until a model needs it, or until byte identity's Phase 6 has to
    say how other compilers name such numbers ([section 10 of the
    proposal](2026-11-28-decimal-names.md#10-extremely-long-names-at-a-future-point)).
-5. **Separately:** the strings document's decisions on the Pure language and its string functions, which no PELT
+4. **Separately:** the strings document's decisions on the Pure language and its string functions, which no PELT
    work waits for. Decision 11, `Locale.ROOT` wherever a locale is required, was made on 2026-11-20, and [#1404]
    carried it out in legend-pure; its fixes in the other repositories join the hazard fixes in item 1.
 

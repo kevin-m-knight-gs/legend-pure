@@ -1,14 +1,14 @@
 # Plan: PELT consistency checks
 
 Status: proposal, 2026-10-15, revised 2027-01-01. That day, decisions 2 and 8, on the size and the encoding of element
-digests, were made as recommended, and Phase 1 began with the digests, which need nothing that is not merged.
-Prerequisite: [path provider and reference ID versions](2026-10-16-pelt-path-provider-and-reference-id-versions.md),
-through its Phase 2, which adds the R6 that reduces each external reference to its element. It is written, but not yet
-merged ([#1436]). Everything here that uses external references starts after it.
-It also needed [byte-identical PELT files](2026-10-15-pelt-byte-identity.md) through its Phase 3, whose conformance
-corpus this plan's Phase 1 adds to, and the compiler fixes that the byte-identity plan's Phase 2 called for. All of that
-is merged ([#1435], [#1430], and [#1431]). What is left of those phases, the corpus's packaging and the checks of names
-that differ only in case or are Windows device names, this plan does not need.
+digests, were made as recommended, and Phase 1 began with the digests.
+Prerequisites, all of them merged:
+[path provider and reference ID versions](2026-10-16-pelt-path-provider-and-reference-id-versions.md) through its
+Phase 2, which adds the R6 that reduces each external reference to its element ([#1436]);
+[byte-identical PELT files](2026-10-15-pelt-byte-identity.md) through its Phase 3, whose conformance corpus this plan's
+Phase 1 adds to ([#1435]); and the compiler fixes that the byte-identity plan's Phase 2 called for ([#1430] and
+[#1431]). What is left of those phases, the corpus's packaging and the checks of names that differ only in case or are
+Windows device names, this plan does not need.
 Related: the [roadmap](2026-10-16-pelt-serialization-roadmap.md), for how the plans fit together.
 
 ## Goal
@@ -413,8 +413,8 @@ would reject as dependencies. Phase 1 writes the complete file.
 
 ### Phase 1: the consistency file, and the fast path
 
-- ECD and MCD computation. This comes first, since it needs nothing that is not merged. It was written on 2027-01-01, on
-  the branch `serialization/consistency_digests`, and is not yet merged. An implementation that was written from the
+- ECD and MCD computation. This comes first, since the measurement below needs it. It was written on 2027-01-01, on the
+  branch `serialization/consistency_digests`, and is not yet merged. An implementation that was written from the
   specification gives the same ECDs for the 2,047 elements of platform, and the same MCD (verified). The specification
   gets the definitions along with the consistency file, which is the first thing to store these digests.
 - A measurement with those digests, on pairs of existing releases of legend-pure and legend-engine, before the file's

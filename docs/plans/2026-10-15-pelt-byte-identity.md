@@ -21,11 +21,12 @@ check found three compiler bugs, which were fixed outside this plan: the fixes f
 ([#1430]), and the fix for the third on 2026-12-29 ([#1431]). Phase 3 also began on 2026-12-27, with the text encoding
 in Java, which was merged on 2026-12-29 ([#1432]). The same day, decision 8, on where the corpus lives, was made. The
 corpus's synthetic cases were merged on 2026-12-30 ([#1435]), and what was left of Phase 3, its packaging and one test,
-was written the same day, and is not yet merged ([#1439] and [#1440]). The fixes for the bugs in the reference ID parser
-were merged the same day ([#1434]), along with quoted property names in reference IDs, which the specification allows
-since [#1433]. On 2027-01-01, what was left of Phase 5, a tool that checks whether files are canonical, was written, and
-is not yet merged ([#1441]). The same day, decision 7, on names that differ only in case and Windows device names, was
-deferred until projects downstream of legend-engine have been checked for them.
+was written the same day. The test was merged on 2027-01-01 ([#1439]), and the packaging is not yet merged ([#1440]).
+The fixes for the bugs in the reference ID parser were merged on 2026-12-30 ([#1434]), along with quoted property names
+in reference IDs, which the specification allows since [#1433]. What was left of Phase 5, a tool that checks whether
+files are canonical, was merged on 2027-01-01 ([#1441]), which ends that phase. The same day, decision 7, on names that
+differ only in case and Windows device names, was deferred until projects downstream of legend-engine have been checked
+for them.
 
 ## Goal
 
@@ -1056,8 +1057,8 @@ reason, such a build does not pick up changes to the module's Pure sources. Rele
 built clean: in 24 legend-pure releases from 5.85.0 to 5.116.0, platform's index names every file. In 2 of 19 local
 snapshot builds, it did not.
 
-The fix is written, but not yet merged ([#1437]): the modules to write are always compiled, and so are those that depend
-on them, even when they could be loaded. With it, a second build of `legend-pure-m3-core` without `clean` gives the same
+The fix was merged on 2027-01-01 ([#1437]): the modules to write are always compiled, and so are those that depend on
+them, even when they could be loaded. With it, a second build of `legend-pure-m3-core` without `clean` gives the same
 files as the first, and so do second builds of the path, mapping, and relational modules. For those three, the step that
 makes the PAR files had to be skipped: it fails in a build without `clean`, since it finds the module in the earlier
 output as well as in the sources. That is a separate problem, and is not fixed.
@@ -1114,9 +1115,9 @@ What the check has not covered:
   writer, `compile(sources) == file`, written with the same versions. Platform's own sources are the largest single
   test.
 
-**Status (2026-12-30):** begun on 2026-12-27. The text encoding in Java was merged on 2026-12-29 ([#1432]), and the
-synthetic cases on 2026-12-30 ([#1435]). The rest is written, but not yet merged: the test of 3- and 4-byte string IDs
-([#1439]), and the packaging ([#1440]).
+**Status (2027-01-01):** begun on 2026-12-27. The text encoding in Java was merged on 2026-12-29 ([#1432]), the
+synthetic cases on 2026-12-30 ([#1435]), and the test of 3- and 4-byte string IDs on 2027-01-01 ([#1439]). The rest, the
+packaging, is written, but not yet merged ([#1440]).
 
 - **`PeltTextWriter` and `PeltTextReader`** write and read the content of every kind of PELT file as the text that
   the specification's section 11 defines. The reader accepts any JSON layout and any order of keys, and rejects
@@ -1219,8 +1220,7 @@ for no earlier phase, and both were merged on 2026-12-10 ([#1413]). The first re
 that writes with the encoder, and from that release on, the encoder is frozen. The corpus's files and
 `write(dump) == file` came with Phase 3's synthetic cases ([#1435]). Tests make the canonicality check on the files
 that they compile: Phase 2's round-trip tests decode and encode each one again ([#1429]). A tool that makes it on other
-files, such as those in a released jar, was written on 2027-01-01, and is not yet merged ([#1441]). Nothing else is
-left.
+files, such as those in a released jar, was merged on 2027-01-01 ([#1441]). Nothing else is left.
 
 - **The encoder** is `CanonicalDeflater`, with the level-7-like setting alone and no settings to choose. It lives
   with the PELT serialization code, in `legend-pure-m3-core`'s `org.finos.legend.pure.m3.serialization.compiler`,
